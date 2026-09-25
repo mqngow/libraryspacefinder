@@ -39,6 +39,10 @@ ALLOWED_HOSTS = [
     ".herokuapp.com",
 ]
 
+# Heroku terminates HTTPS and forwards requests over HTTP.
+# Trust its X-Forwarded-Proto header so CSRF checks see HTTPS requests as secure.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
 
 # --------------------------------------------------
 # APPLICATIONS
@@ -60,6 +64,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # Serves collected static files when DEBUG=False (Heroku)
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
