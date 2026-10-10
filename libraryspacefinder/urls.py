@@ -20,7 +20,11 @@ from django.urls import path, include
 from django.http import HttpResponse
 
 def home(request):
-    return HttpResponse("Library Space Finder is running!")
+    return HttpResponse("""
+        <h1>Library Space Finder</h1>
+        <p>Welcome to Library Space Finder!</p>
+        <a href="/accounts/profile/">My Profile</a>
+    """)
 
 urlpatterns = [
     path('', home),
