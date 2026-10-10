@@ -50,3 +50,69 @@ jobs:
 
       - name: Run tests
         run: python manage.py test
+
+  deploy-check:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: libraryspacefinder
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    # Production settings, like the Heroku config vars. The values are
+    # placeholders that only exist in CI.
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/libraryspacefinder
+      DEBUG: "False"
+      DJANGO_SECRET_KEY: ci-only-placeholder-key-never-used-outside-this-workflow-0123456789
+      GOOGLE_CLIENT_ID: ci-placeholder-client-id
+      GOOGLE_CLIENT_SECRET: ci-placeholder-client-secret
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Django deployment checks
+        run: python manage.py check --deploy
+
+      # Heroku runs collectstatic while it builds the app
+      - name: Collect static files
+        run: python manage.py collectstatic --noinput
+
+      # The release command from the Procfile
+      - name: Run migrations
+        run: python manage.py migrate --noinput
+
+      # The web command from the Procfile
+      - name: Start gunicorn
+        run: >-
+          gunicorn libraryspacefinder.wsgi
+          --bind 127.0.0.1:8000
+          --daemon
+          --capture-output
+          --error-logfile gunicorn.log
+          --access-logfile gunicorn.log
+
+      - name: Smoke test the running app
+        run: python scripts/smoke_test.py http://127.0.0.1:8000
+
+      - name: Show gunicorn log
+        if: failure()
+        run: cat gunicorn.log || true

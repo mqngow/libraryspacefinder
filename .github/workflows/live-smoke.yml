@@ -1,0 +1,37 @@
+name: Live smoke test
+
+# Heroku's GitHub integration reports every deploy as a deployment status.
+# Once a deploy succeeds, smoke test the site it went to. This can also be
+# started by hand from the Actions tab.
+on:
+  deployment_status:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Site to smoke test
+        required: true
+        default: https://uva-library-space-finder-a15-2607b44d349b.herokuapp.com
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-test:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.deployment_status.state == 'success' &&
+      github.event.deployment_status.environment_url != '')
+    runs-on: ubuntu-latest
+
+    env:
+      SITE_URL: ${{ inputs.url || github.event.deployment_status.environment_url }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+
+      - name: Smoke test the live site
+        run: python scripts/smoke_test.py "$SITE_URL"
