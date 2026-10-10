@@ -3,28 +3,269 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>User Profile - Library Space Finder</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Profile | Library Space Finder</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f4f6f9;
+            color: #232d4b;
+        }
+
+        .header {
+            background: #232d4b;
+            color: white;
+            padding: 22px 8%;
+            border-bottom: 5px solid #e57200;
+        }
+
+        .header h1 {
+            margin: 0;
+            font-size: 24px;
+        }
+
+        .header p {
+            margin: 6px 0 0;
+            color: #dce2ee;
+        }
+
+        .container {
+            max-width: 850px;
+            margin: 55px auto;
+            padding: 0 20px;
+        }
+
+        .profile-card {
+            background: white;
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 6px 24px rgba(0, 0, 0, 0.08);
+        }
+
+        .profile-top {
+            background: #232d4b;
+            color: white;
+            padding: 35px;
+            display: flex;
+            align-items: center;
+            gap: 22px;
+        }
+
+        .avatar {
+            width: 82px;
+            height: 82px;
+            border-radius: 50%;
+            background: #e57200;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 32px;
+            font-weight: bold;
+            flex-shrink: 0;
+        }
+
+        .profile-top h2 {
+            margin: 0 0 8px;
+            font-size: 27px;
+            overflow-wrap: anywhere;
+        }
+
+        .profile-top p {
+            margin: 0;
+            color: #dce2ee;
+            overflow-wrap: anywhere;
+        }
+
+        .role-badge {
+            display: inline-block;
+            margin-top: 12px;
+            padding: 6px 13px;
+            background: #e57200;
+            color: white;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: bold;
+        }
+
+        .profile-body {
+            padding: 35px;
+        }
+
+        .section-title {
+            font-size: 20px;
+            margin: 0 0 25px;
+            padding-bottom: 12px;
+            border-bottom: 2px solid #e57200;
+        }
+
+        .details-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 28px;
+        }
+
+        .detail-label {
+            color: #6b7280;
+            font-size: 13px;
+            margin-bottom: 8px;
+        }
+
+        .detail-value {
+            font-size: 16px;
+            font-weight: 600;
+            overflow-wrap: anywhere;
+        }
+
+        .profile-footer {
+            padding: 24px 35px;
+            background: #f8fafc;
+            border-top: 1px solid #e5e7eb;
+        }
+
+        .back-button {
+            display: inline-block;
+            background: #232d4b;
+            color: white;
+            padding: 12px 20px;
+            border-radius: 7px;
+            text-decoration: none;
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+
+        .back-button:hover {
+            background: #e57200;
+        }
+
+        @media (max-width: 600px) {
+            .container {
+                margin: 25px auto;
+            }
+
+            .profile-top {
+                flex-direction: column;
+                text-align: center;
+                padding: 28px 20px;
+            }
+
+            .profile-body {
+                padding: 25px 20px;
+            }
+
+            .details-grid {
+                grid-template-columns: 1fr;
+                gap: 22px;
+            }
+
+            .profile-footer {
+                padding: 20px;
+            }
+
+            .back-button {
+                display: block;
+                text-align: center;
+            }
+        }
+    </style>
 </head>
+
 <body>
-    <h1>My Profile</h1>
+    <header class="header">
+        <h1>Library Space Finder</h1>
+        <p>University of Virginia</p>
+    </header>
 
-    <p><strong>Name:</strong> {{ user.get_full_name|default:user.username }}</p>
-    <p><strong>Email:</strong> {{ user.email }}</p>
-    <p><strong>Username:</strong> {{ user.username }}</p>
+    <main class="container">
+        <div class="profile-card">
+            <div class="profile-top">
+                <div class="avatar" aria-hidden="true">
+                    {{ user.username|first|upper }}
+                </div>
 
-    <p>
-    <strong>Role:</strong>
-    {% if user.is_superuser %}
-        Administrator
-    {% elif user.is_staff %}
-        Staff
-    {% else %}
-        Student
-    {% endif %}
-    </p>
-    
-    <p><strong>Date Joined:</strong> {{ user.date_joined }}</p>
+                <div>
+                    <h2>{{ user.get_full_name|default:user.username }}</h2>
+                    <p>{{ user.email|default:"No email provided" }}</p>
 
-    <a href="/">Back to Home</a>
+                    <span class="role-badge">
+                        {% if user.is_superuser %}
+                            Administrator
+                        {% elif user.is_staff %}
+                            Staff
+                        {% else %}
+                            Student
+                        {% endif %}
+                    </span>
+                </div>
+            </div>
+
+            <div class="profile-body">
+                <h3 class="section-title">Account Information</h3>
+
+                <div class="details-grid">
+                    <div>
+                        <div class="detail-label">Full Name</div>
+                        <div class="detail-value">
+                            {{ user.get_full_name|default:user.username }}
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="detail-label">Username</div>
+                        <div class="detail-value">
+                            {{ user.username }}
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="detail-label">Email Address</div>
+                        <div class="detail-value">
+                            {{ user.email|default:"Not provided" }}
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="detail-label">Account Role</div>
+                        <div class="detail-value">
+                            {% if user.is_superuser %}
+                                Administrator
+                            {% elif user.is_staff %}
+                                Staff
+                            {% else %}
+                                Student
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="detail-label">Member Since</div>
+                        <div class="detail-value">
+                            {{ user.date_joined|date:"F j, Y" }}
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="detail-label">Account Status</div>
+                        <div class="detail-value">
+                            {% if user.is_active %}
+                                Active
+                            {% else %}
+                                Inactive
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="profile-footer">
+                <a href="/" class="back-button">← Back to Home</a>
+            </div>
+        </div>
+    </main>
 </body>
 </html>
