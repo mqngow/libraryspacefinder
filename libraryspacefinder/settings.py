@@ -187,3 +187,6 @@ EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 # --------------------------------------------------
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# Temporary login redirect for local testing
+LOGIN_URL = "/admin/login/"
