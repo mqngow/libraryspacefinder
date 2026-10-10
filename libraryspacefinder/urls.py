@@ -17,17 +17,11 @@ Including another URLconf
 
 from django.contrib import admin
 from django.urls import path, include
-from django.http import HttpResponse
-
-def home(request):
-    return HttpResponse("""
-        <h1>Library Space Finder</h1>
-        <p>Welcome to Library Space Finder!</p>
-        <a href="/accounts/profile/">My Profile</a>
-    """)
+from django.views.generic import TemplateView
 
 urlpatterns = [
-    path('', home),
+    path('', TemplateView.as_view(template_name='home.html'), name='home'),
     path('admin/', admin.site.urls),
     path('accounts/', include('accounts.urls')),
+    path('accounts/', include('allauth.urls')),
 ]
