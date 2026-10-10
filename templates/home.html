@@ -1,0 +1,27 @@
+{% load socialaccount %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Library Space Finder</title>
+</head>
+<body>
+    <h1>Library Space Finder</h1>
+    <p>Welcome to Library Space Finder!</p>
+
+    {% if user.is_authenticated %}
+        <p>Signed in as {{ user.email|default:user.username }}</p>
+        <a href="{% url 'profile' %}">My Profile</a>
+
+        <form method="post" action="{% url 'account_logout' %}">
+            {% csrf_token %}
+            <button type="submit">Log out</button>
+        </form>
+    {% else %}
+        <form method="post" action="{% provider_login_url 'google' %}">
+            {% csrf_token %}
+            <button type="submit">Log in with Google</button>
+        </form>
+    {% endif %}
+</body>
+</html>
