@@ -1,0 +1,49 @@
+{% extends "spaces/base.html" %}
+
+{% block title %}Library spaces{% endblock %}
+
+{% block content %}
+    <section class="panel">
+        <h2>Find a library space</h2>
+        <p class="lede">Search by library, location, or space. This list is not exhaustive. It includes only spaces whose name, floor, and capacity are published by the UVA Library.</p>
+        <form class="filters" method="get" action="{% url 'space_list' %}">
+            <div class="grow">
+                <label for="q">Search</label>
+                <input id="q" type="search" name="q" value="{{ query }}" placeholder="Library, location, or space">
+            </div>
+            <div>
+                <label for="type">Type</label>
+                <select id="type" name="type">
+                    <option value="">All types</option>
+                    {% for value, label in space_types %}
+                        <option value="{{ value }}" {% if space_type == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <button class="button" type="submit">Search</button>
+            {% if query or space_type %}
+                <a class="button-secondary" href="{% url 'space_list' %}">Clear</a>
+            {% endif %}
+        </form>
+    </section>
+
+    <div class="cards" style="margin-top: 16px;">
+        {% for space in spaces %}
+            <article class="card">
+                <h2>{{ space.name }}</h2>
+                <p class="library-name">{{ space.library.name }}</p>
+                <p class="location">{{ space.library.location }}</p>
+                <ul class="meta">
+                    <li>{{ space.get_space_type_display }}</li>
+                    <li>{% if "floor" in space.floor|lower %}{{ space.floor }}{% else %}Floor {{ space.floor }}{% endif %}</li>
+                    <li>Capacity {{ space.capacity }}</li>
+                </ul>
+                {% if space.description %}
+                    <p class="description">{{ space.description }}</p>
+                {% endif %}
+            </article>
+        {% empty %}
+            <p class="empty">No spaces match your search.</p>
+        {% endfor %}
+    </div>
+{% endblock %}

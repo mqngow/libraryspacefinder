@@ -1,0 +1,11 @@
+{% extends "spaces/base.html" %}
+
+{% block title %}Not allowed{% endblock %}
+
+{% block content %}
+    <section class="panel">
+        <h2>Library managers only</h2>
+        <p class="lede">Only library managers can manage spaces.</p>
+        <a class="button" href="{% url 'space_list' %}">Back to spaces</a>
+    </section>
+{% endblock %}

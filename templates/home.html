@@ -8,10 +8,14 @@
 <body>
     <h1>Library Space Finder</h1>
     <p>Welcome to Library Space Finder!</p>
+    <p><a href="{% url 'space_list' %}">Browse library spaces</a></p>
 
     {% if user.is_authenticated %}
         <p>Signed in as {{ user.email|default:user.username }}</p>
         <a href="{% url 'profile' %}">My Profile</a>
+        {% if user.is_staff %}
+            <a href="{% url 'space_manage' %}">Manage Spaces</a>
+        {% endif %}
 
         <form method="post" action="{% url 'account_logout' %}">
             {% csrf_token %}

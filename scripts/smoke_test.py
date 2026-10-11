@@ -117,6 +117,13 @@ def check_static_files(site):
     expect(status == 200, f"returned HTTP {status}")
 
 
+def check_spaces(site):
+    status, _, body = site.request("/spaces/")
+    expect(status == 200, f"returned HTTP {status}")
+    expect("Shannon Library" in body, "seeded libraries are not listed")
+    expect("Manage Spaces" not in body, "anonymous visitor sees Manage Spaces")
+
+
 CHECKS = [
     ("home page offers Google login", check_home),
     ("profile page requires login", check_profile_requires_login),
@@ -124,6 +131,7 @@ CHECKS = [
     ("Google login redirects to Google", check_google_login),
     ("admin login page loads", check_admin_login),
     ("static files are served", check_static_files),
+    ("library spaces are listed", check_spaces),
 ]
 
 

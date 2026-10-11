@@ -1,0 +1,22 @@
+from django.contrib import admin
+
+from .models import Library, Space
+
+
+class SpaceInline(admin.TabularInline):
+    model = Space
+    extra = 0
+
+
+@admin.register(Library)
+class LibraryAdmin(admin.ModelAdmin):
+    list_display = ("name", "location")
+    search_fields = ("name", "location")
+    inlines = [SpaceInline]
+
+
+@admin.register(Space)
+class SpaceAdmin(admin.ModelAdmin):
+    list_display = ("name", "library", "space_type", "floor", "capacity")
+    list_filter = ("space_type", "library")
+    search_fields = ("name", "library__name", "library__location")

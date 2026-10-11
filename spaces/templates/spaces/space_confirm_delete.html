@@ -1,0 +1,18 @@
+{% extends "spaces/base.html" %}
+
+{% block title %}Delete space{% endblock %}
+
+{% block content %}
+    <section class="panel">
+        <h2>Delete {{ space.name }}?</h2>
+        <p class="lede">
+            This removes {{ space.name }} at {{ space.library.name }},
+            {{ space.library.location }}.
+        </p>
+        <form method="post" class="form-actions">
+            {% csrf_token %}
+            <button class="button button-danger" type="submit">Delete</button>
+            <a href="{% url 'space_manage' %}">Cancel</a>
+        </form>
+    </section>
+{% endblock %}

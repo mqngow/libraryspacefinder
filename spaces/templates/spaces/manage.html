@@ -1,0 +1,36 @@
+{% extends "spaces/base.html" %}
+
+{% block title %}Manage spaces{% endblock %}
+
+{% block content %}
+    <section class="panel">
+        <div class="toolbar">
+            <h2>Manage spaces</h2>
+            <a class="button" href="{% url 'space_create' %}">Add a space</a>
+        </div>
+        {% if not spaces %}
+            <p class="lede">No spaces yet.</p>
+        {% endif %}
+    </section>
+
+    {% if spaces %}
+        <div class="cards" style="margin-top: 16px;">
+            {% for space in spaces %}
+                <article class="card">
+                    <h2>{{ space.name }}</h2>
+                    <p class="library-name">{{ space.library.name }}</p>
+                    <p class="location">{{ space.library.location }}</p>
+                    <ul class="meta">
+                        <li>{{ space.get_space_type_display }}</li>
+                        <li>{% if "floor" in space.floor|lower %}{{ space.floor }}{% else %}Floor {{ space.floor }}{% endif %}</li>
+                        <li>Capacity {{ space.capacity }}</li>
+                    </ul>
+                    <div class="actions">
+                        <a class="button" href="{% url 'space_edit' space.pk %}">Edit</a>
+                        <a class="button button-danger" href="{% url 'space_delete' space.pk %}">Delete</a>
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+    {% endif %}
+{% endblock %}
