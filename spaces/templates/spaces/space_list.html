@@ -37,6 +37,9 @@
                     <li>{{ space.get_space_type_display }}</li>
                     <li>{% if "floor" in space.floor|lower %}{{ space.floor }}{% else %}Floor {{ space.floor }}{% endif %}</li>
                     <li>Capacity {{ space.capacity }}</li>
+                    {% if space.is_closed %}
+                        <li>Closed – {{ space.get_closure_reason_display }}</li>
+                    {% endif %}
                 </ul>
                 {% if space.description %}
                     <p class="description">{{ space.description }}</p>

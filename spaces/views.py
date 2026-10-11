@@ -1,6 +1,8 @@
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
+from django.http import HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
 
 from .forms import SpaceForm
 from .models import Space
@@ -52,7 +54,11 @@ def space_list(request):
 @library_manager_required
 def space_manage(request):
     spaces = Space.objects.select_related("library")
-    return render(request, "spaces/manage.html", {"spaces": spaces})
+    return render(
+        request,
+        "spaces/manage.html",
+        {"spaces": spaces, "closure_reasons": Space.ClosureReason.choices},
+    )
 
 
 @library_manager_required
@@ -95,3 +101,18 @@ def space_delete(request, pk):
         space.delete()
         return redirect("space_manage")
     return render(request, "spaces/space_confirm_delete.html", {"space": space})
+
+
+@require_POST
+@library_manager_required
+def floor_closure(request, pk):
+    """Close or reopen every space on the same library floor as this space."""
+    space = get_object_or_404(Space, pk=pk)
+    reason = request.POST.get("closure_reason", "")
+    if reason and reason not in Space.ClosureReason.values:
+        return HttpResponseBadRequest("Unknown closure reason.")
+    Space.objects.filter(library=space.library, floor=space.floor).update(
+        is_closed=bool(reason),
+        closure_reason=reason,
+    )
+    return redirect("space_manage")
