@@ -24,11 +24,27 @@
                         <li>{{ space.get_space_type_display }}</li>
                         <li>{% if "floor" in space.floor|lower %}{{ space.floor }}{% else %}Floor {{ space.floor }}{% endif %}</li>
                         <li>Capacity {{ space.capacity }}</li>
+                    {% if space.is_closed %}
+                        <li>Closed – {{ space.get_closure_reason_display }}</li>
+                    {% endif %}
                     </ul>
                     <div class="actions">
                         <a class="button" href="{% url 'space_edit' space.pk %}">Edit</a>
                         <a class="button button-danger" href="{% url 'space_delete' space.pk %}">Delete</a>
                     </div>
+                    <form class="actions" method="post" action="{% url 'floor_closure' space.pk %}">
+                        {% csrf_token %}
+                        {% if space.is_closed %}
+                            <button class="button-secondary" type="submit">Reopen floor</button>
+                        {% else %}
+                            <select name="closure_reason" aria-label="Reason for closing the floor">
+                                {% for value, label in closure_reasons %}
+                                    <option value="{{ value }}">{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                            <button class="button-secondary" type="submit">Close floor</button>
+                        {% endif %}
+                    </form>
                 </article>
             {% endfor %}
         </div>

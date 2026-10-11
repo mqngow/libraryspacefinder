@@ -20,6 +20,10 @@ class Space(models.Model):
         QUIET_AREA = "quiet_area", "Quiet area"
         COMPUTER_LAB = "computer_lab", "Computer lab"
 
+    class ClosureReason(models.TextChoices):
+        MAINTENANCE = "maintenance", "Maintenance"
+        PRIVATE_EVENT = "private_event", "Private event"
+
     library = models.ForeignKey(
         Library,
         on_delete=models.CASCADE,
@@ -30,6 +34,13 @@ class Space(models.Model):
     floor = models.CharField(max_length=50)
     capacity = models.PositiveIntegerField(validators=[MinValueValidator(1)])
     description = models.TextField(blank=True)
+    is_closed = models.BooleanField("Closed", default=False)
+    closure_reason = models.CharField(
+        "Reason for closure",
+        max_length=32,
+        choices=ClosureReason.choices,
+        blank=True,
+    )
 
     class Meta:
         ordering = ["library__name", "name"]

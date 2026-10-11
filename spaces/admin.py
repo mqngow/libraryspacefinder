@@ -17,6 +17,6 @@ class LibraryAdmin(admin.ModelAdmin):
 
 @admin.register(Space)
 class SpaceAdmin(admin.ModelAdmin):
-    list_display = ("name", "library", "space_type", "floor", "capacity")
-    list_filter = ("space_type", "library")
+    list_display = ("name", "library", "space_type", "floor", "capacity", "is_closed", "closure_reason")
+    list_filter = ("space_type", "library", "is_closed", "closure_reason")
     search_fields = ("name", "library__name", "library__location")
