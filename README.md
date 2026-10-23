@@ -51,6 +51,45 @@ After installing a new package, run `pip freeze > requirements.txt` and commit t
 | `GOOGLE_CLIENT_ID` | unset, Google login cannot complete | set as a config var |
 | `GOOGLE_CLIENT_SECRET` | unset, Google login cannot complete | set as a config var |
 
+## Amazon S3 Storage (Sprint 4)
+
+Library Space Finder uses **Amazon S3** to store uploaded images and documents permanently instead of relying on Heroku's temporary filesystem.
+
+### Configuration
+
+- **S3 Region:** `us-east-2` (Ohio)
+- **Storage:** `django-storages` and `boto3`
+- **IAM:** Dedicated user with limited upload, read, and delete permissions
+- **Security:** Private bucket with signed URLs for file retrieval
+
+### Required Heroku Config Vars
+
+| Variable | Purpose |
+|---|---|
+| `AWS_ACCESS_KEY_ID` | AWS authentication |
+| `AWS_SECRET_ACCESS_KEY` | AWS authentication |
+| `AWS_STORAGE_BUCKET_NAME` | S3 bucket name |
+| `AWS_S3_REGION_NAME` | AWS region |
+
+### Storage Behavior
+
+- **Local development:** Files stored locally.
+- **Heroku production:** Uploaded files stored in S3 under `media/`.
+- **Static files:** WhiteNoise continues serving CSS and JavaScript.
+- **GitHub Actions:** Uses simplified static storage during CI tests.
+
+### Testing
+
+S3 integration was successfully tested through the Heroku Django shell:
+
+- Upload (`PutObject`) — Passed
+- Retrieve (`GetObject`) — Passed
+- Delete (`DeleteObject`) — Passed
+
+The CI configuration was also updated, and all 60 Django tests passed locally. GitHub Actions checks and Heroku deployment succeeded.
+
+**Security:** AWS credentials are stored in Heroku Config Vars and must never be committed to GitHub. Student-facing upload features require separate file validation and authorization checks.
+
 ## Tests
 
 ```
