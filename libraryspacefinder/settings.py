@@ -202,19 +202,30 @@ REQUIRED_AWS_VARS = [
 
 USE_S3 = all(os.environ.get(key) for key in REQUIRED_AWS_VARS)
 
-# On Heroku, missing S3 configuration is an error.
-if not DEBUG and not USE_S3:
+
+# Require Amazon S3 configuration when running on Heroku.
+# GitHub Actions can run deployment checks without AWS credentials.
+if os.environ.get("DYNO") and not USE_S3:
     raise RuntimeError(
-        "Amazon S3 configuration is required in production."
+        "Amazon S3 configuration is required on Heroku."
     )
 
-# Configure Django's storage backends.
+
+
+# Detect GitHub Actions environment
+IS_CI = os.environ.get("CI", "").lower() == "true"
+
+# Configure Django's storage backends
 STORAGES = {
-    # Static files remain served by WhiteNoise.
     "staticfiles": {
-        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+        "BACKEND": (
+            "django.contrib.staticfiles.storage.StaticFilesStorage"
+            if IS_CI
+            else "whitenoise.storage.CompressedManifestStaticFilesStorage"
+        ),
     },
 }
+
 
 if USE_S3:
     # Production: upload user files to Amazon S3.
