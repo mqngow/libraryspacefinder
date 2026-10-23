@@ -1,3 +1,4 @@
+
 """
 Django settings for libraryspacefinder project.
 
@@ -21,14 +22,14 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # --------------------------------------------------
 
 # Locally, this fallback key will work.
-# On Heroku, we will set DJANGO_SECRET_KEY as an environment variable.
+# On Heroku, DJANGO_SECRET_KEY comes from environment variables.
 SECRET_KEY = os.environ.get(
     "DJANGO_SECRET_KEY",
     "django-insecure-local-development-key"
 )
 
 # Locally: True by default
-# Heroku: we will set DEBUG=False
+# Heroku: DEBUG=False
 DEBUG = os.environ.get("DEBUG", "True").lower() == "true"
 
 
@@ -40,7 +41,7 @@ ALLOWED_HOSTS = [
 ]
 
 # Heroku terminates HTTPS and forwards requests over HTTP.
-# Trust its X-Forwarded-Proto header so CSRF checks see HTTPS requests as secure.
+# Trust its X-Forwarded-Proto header.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 
@@ -55,10 +56,15 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+
+    # Amazon S3 storage integration
+    "storages",
+
     "allauth",
     "allauth.account",
     "allauth.socialaccount",
     "allauth.socialaccount.providers.google",
+
     "accounts",
     "spaces",
 ]
@@ -70,8 +76,10 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+
     # Serves collected static files when DEBUG=False (Heroku)
     "whitenoise.middleware.WhiteNoiseMiddleware",
+
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -120,11 +128,8 @@ WSGI_APPLICATION = "libraryspacefinder.wsgi.application"
 # DATABASE
 # --------------------------------------------------
 
-# Local development:
-# Uses SQLite when DATABASE_URL is not present.
-#
-# Heroku:
-# Uses PostgreSQL automatically through DATABASE_URL.
+# Local development uses SQLite when DATABASE_URL is absent.
+# Heroku uses PostgreSQL through DATABASE_URL.
 DATABASES = {
     "default": dj_database_url.config(
         default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
@@ -174,10 +179,76 @@ USE_TZ = True
 # STATIC FILES
 # --------------------------------------------------
 
+# URL prefix used for CSS, JavaScript, and static images
 STATIC_URL = "static/"
 
-# Location where Django collects static files for production
+# Location where collectstatic gathers files for production
 STATIC_ROOT = BASE_DIR / "staticfiles"
+
+
+# --------------------------------------------------
+# AMAZON S3 MEDIA STORAGE
+# --------------------------------------------------
+
+# Enable S3 when all required AWS variables are available.
+# On Heroku, these are configured under Settings > Config Vars.
+
+REQUIRED_AWS_VARS = [
+    "AWS_ACCESS_KEY_ID",
+    "AWS_SECRET_ACCESS_KEY",
+    "AWS_STORAGE_BUCKET_NAME",
+    "AWS_S3_REGION_NAME",
+]
+
+USE_S3 = all(os.environ.get(key) for key in REQUIRED_AWS_VARS)
+
+# On Heroku, missing S3 configuration is an error.
+if not DEBUG and not USE_S3:
+    raise RuntimeError(
+        "Amazon S3 configuration is required in production."
+    )
+
+# Configure Django's storage backends.
+STORAGES = {
+    # Static files remain served by WhiteNoise.
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+    },
+}
+
+if USE_S3:
+    # Production: upload user files to Amazon S3.
+    STORAGES["default"] = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            # S3 bucket configured in Heroku
+            "bucket_name": os.environ["AWS_STORAGE_BUCKET_NAME"],
+
+            # AWS region, e.g. us-east-2
+            "region_name": os.environ["AWS_S3_REGION_NAME"],
+
+            # Upload files under media/
+            "location": "media",
+
+            # Do not assign public ACL permissions
+            "default_acl": None,
+
+            # Generate temporary signed URLs for private files
+            "querystring_auth": True,
+
+            # Avoid overwriting existing files
+            "file_overwrite": False,
+        },
+    }
+
+else:
+    # Local development: store uploads on your computer.
+    STORAGES["default"] = {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    }
+
+    MEDIA_URL = "/media/"
+    MEDIA_ROOT = BASE_DIR / "media"
 
 
 # --------------------------------------------------
@@ -202,6 +273,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 AUTHENTICATION_BACKENDS = [
     # Username/password login (used by /admin)
     "django.contrib.auth.backends.ModelBackend",
+
     # Google login via allauth
     "allauth.account.auth_backends.AuthenticationBackend",
 ]
@@ -211,7 +283,8 @@ LOGIN_REDIRECT_URL = "/"
 ACCOUNT_LOGOUT_REDIRECT_URL = "/"
 
 # Google OAuth credentials come from environment variables.
-# Locally: set them in your shell. Heroku: set them as config vars.
+# Locally: set them in your shell.
+# Heroku: set them as Config Vars.
 SOCIALACCOUNT_PROVIDERS = {
     "google": {
         "APP": {
