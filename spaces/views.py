@@ -1,11 +1,13 @@
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.http import HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from .forms import SpaceForm
-from .models import Space
+from .forms import ConditionReplyForm, ConditionReportForm, SpaceForm
+from .models import ConditionReport, Space
 
 
 def library_manager_required(view):
@@ -23,7 +25,9 @@ def library_manager_required(view):
 def space_list(request):
     query = request.GET.get("q", "").strip()
     space_type = request.GET.get("type", "").strip()
-    spaces = Space.objects.select_related("library")
+    spaces = Space.objects.select_related("library").annotate(
+        condition_report_count=Count("condition_reports")
+    )
 
     if query:
         spaces = spaces.filter(
@@ -116,3 +120,81 @@ def floor_closure(request, pk):
         closure_reason=reason,
     )
     return redirect("space_manage")
+
+
+def _get_space(pk):
+    return get_object_or_404(Space.objects.select_related("library"), pk=pk)
+
+
+def _reply_prefix(report_id):
+    return f"reply-{report_id}"
+
+
+def _render_space_detail(
+    request, space, report_form=None, reply_form=None, reply_report_id=None
+):
+    reports = list(
+        space.condition_reports.select_related("author").prefetch_related(
+            "replies__author"
+        )
+    )
+    for report in reports:
+        if reply_form is not None and report.pk == reply_report_id:
+            report.reply_form = reply_form
+        else:
+            report.reply_form = ConditionReplyForm(prefix=_reply_prefix(report.pk))
+    return render(
+        request,
+        "spaces/space_detail.html",
+        {
+            "space": space,
+            "reports": reports,
+            "report_form": report_form or ConditionReportForm(),
+            "reply_report_id": reply_report_id,
+        },
+    )
+
+
+def space_detail(request, pk):
+    """Show a space and the condition-report threads underneath it."""
+    return _render_space_detail(request, _get_space(pk))
+
+
+@login_required
+@require_POST
+def condition_report_create(request, pk):
+    space = _get_space(pk)
+    form = ConditionReportForm(request.POST)
+    if form.is_valid():
+        report = form.save(commit=False)
+        report.space = space
+        report.author = request.user
+        report.save()
+        messages.success(request, "Condition report posted.")
+        return redirect(
+            f"{reverse('space_detail', args=[space.pk])}#report-{report.pk}"
+        )
+    return _render_space_detail(request, space, report_form=form)
+
+
+@login_required
+@require_POST
+def condition_reply(request, pk, report_pk):
+    space = _get_space(pk)
+    report = get_object_or_404(ConditionReport, pk=report_pk, space=space)
+    form = ConditionReplyForm(request.POST, prefix=_reply_prefix(report.pk))
+    if form.is_valid():
+        reply = form.save(commit=False)
+        reply.report = report
+        reply.author = request.user
+        reply.save()
+        messages.success(request, "Reply posted.")
+        return redirect(
+            f"{reverse('space_detail', args=[space.pk])}#report-{report.pk}"
+        )
+    return _render_space_detail(
+        request,
+        space,
+        reply_form=form,
+        reply_report_id=report.pk,
+    )

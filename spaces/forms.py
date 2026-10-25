@@ -1,6 +1,8 @@
 from django import forms
 
-from .models import Space
+from .models import ConditionReply, ConditionReport, Space
+
+MESSAGE_MAX_LENGTH = 2000
 
 
 class SpaceForm(forms.ModelForm):
@@ -33,3 +35,65 @@ class SpaceForm(forms.ModelForm):
         elif not cleaned_data.get("closure_reason"):
             self.add_error("closure_reason", "Choose a reason for the closure.")
         return cleaned_data
+
+
+def _clean_message(body):
+    body = body.strip()
+    if not body:
+        raise forms.ValidationError("Write a message.")
+    if len(body) > MESSAGE_MAX_LENGTH:
+        raise forms.ValidationError("Keep the message under 2,000 characters.")
+    return body
+
+
+class ConditionReportForm(forms.ModelForm):
+    class Meta:
+        model = ConditionReport
+        fields = ["category", "body"]
+        labels = {"body": "Message"}
+        widgets = {
+            "category": forms.Select(attrs={"class": "input"}),
+            "body": forms.Textarea(
+                attrs={
+                    "class": "input",
+                    "rows": 4,
+                    "maxlength": MESSAGE_MAX_LENGTH,
+                    "placeholder": "What is wrong with this space?",
+                }
+            ),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["category"].choices = [("", "Choose a condition")] + list(
+            ConditionReport.Category.choices
+        )
+        # Keep whitespace so clean_body can reject a blank message itself.
+        self.fields["body"].strip = False
+
+    def clean_body(self):
+        return _clean_message(self.cleaned_data["body"])
+
+
+class ConditionReplyForm(forms.ModelForm):
+    class Meta:
+        model = ConditionReply
+        fields = ["body"]
+        labels = {"body": "Reply"}
+        widgets = {
+            "body": forms.Textarea(
+                attrs={
+                    "class": "input",
+                    "rows": 3,
+                    "maxlength": MESSAGE_MAX_LENGTH,
+                    "placeholder": "Reply to this report",
+                }
+            ),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["body"].strip = False
+
+    def clean_body(self):
+        return _clean_message(self.cleaned_data["body"])

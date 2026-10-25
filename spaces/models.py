@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models
 
@@ -47,3 +48,70 @@ class Space(models.Model):
 
     def __str__(self):
         return self.name
+
+
+def display_name(user):
+    """Name shown beside a condition report or reply."""
+    name = user.get_full_name().strip()
+    return name or user.email or user.username
+
+
+class ConditionReport(models.Model):
+    """A discussion thread about the condition of one study space."""
+
+    class Category(models.TextChoices):
+        CLEANLINESS = "cleanliness", "Cleanliness"
+        BROKEN_OUTLET = "broken_outlet", "Broken outlet"
+        MISSING_WHITEBOARD = "missing_whiteboard", "Missing whiteboard"
+        OTHER = "other", "Other"
+
+    space = models.ForeignKey(
+        Space,
+        on_delete=models.CASCADE,
+        related_name="condition_reports",
+    )
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="condition_reports",
+    )
+    category = models.CharField("Condition", max_length=32, choices=Category.choices)
+    body = models.TextField("Message")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self):
+        return f"{self.get_category_display()} on {self.space}"
+
+    @property
+    def author_label(self):
+        return display_name(self.author)
+
+
+class ConditionReply(models.Model):
+    """A reply under a condition-report thread."""
+
+    report = models.ForeignKey(
+        ConditionReport,
+        on_delete=models.CASCADE,
+        related_name="replies",
+    )
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="condition_replies",
+    )
+    body = models.TextField("Reply")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def __str__(self):
+        return f"Reply to report {self.report_id}"
+
+    @property
+    def author_label(self):
+        return display_name(self.author)

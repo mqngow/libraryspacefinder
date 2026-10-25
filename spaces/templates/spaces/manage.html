@@ -30,6 +30,7 @@
                     </ul>
                     <div class="actions">
                         <a class="button" href="{% url 'space_edit' space.pk %}">Edit</a>
+                        <a class="button-secondary" href="{% url 'space_detail' space.pk %}">Condition reports</a>
                         <a class="button button-danger" href="{% url 'space_delete' space.pk %}">Delete</a>
                     </div>
                     <form class="actions" method="post" action="{% url 'floor_closure' space.pk %}">

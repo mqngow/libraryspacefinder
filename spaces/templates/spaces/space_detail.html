@@ -1,0 +1,84 @@
+{% extends "spaces/base.html" %}
+
+{% block title %}{{ space.name }}{% endblock %}
+
+{% block content %}
+    <p class="back"><a href="{% url 'space_list' %}">Back to spaces</a></p>
+
+    <article class="card">
+        <h2>{{ space.name }}</h2>
+        <p class="library-name">{{ space.library.name }}</p>
+        <p class="location">{{ space.library.location }}</p>
+        <ul class="meta">
+            <li>{{ space.get_space_type_display }}</li>
+            <li>{% if "floor" in space.floor|lower %}{{ space.floor }}{% else %}Floor {{ space.floor }}{% endif %}</li>
+            <li>Capacity {{ space.capacity }}</li>
+            {% if space.is_closed %}
+                <li>Closed – {{ space.get_closure_reason_display }}</li>
+            {% endif %}
+        </ul>
+        {% if space.description %}
+            <p class="description">{{ space.description }}</p>
+        {% endif %}
+    </article>
+
+    <section class="panel" style="margin-top: 16px;">
+        <h2>Condition reports</h2>
+        <p class="lede">Start a thread about this space, such as cleanliness, a broken outlet, or a missing whiteboard. Replies stay under that report so other students and staff can follow the conversation.</p>
+
+        {% if not user.is_authenticated %}
+            <p class="note"><a href="{% url 'account_login' %}?next={{ request.path|urlencode }}">Sign in</a> to post a condition report or reply.</p>
+        {% endif %}
+
+        {% for report in reports %}
+            <article class="thread" id="report-{{ report.pk }}">
+                <ul class="meta">
+                    <li>{{ report.get_category_display }}</li>
+                </ul>
+                <p class="thread-meta">{{ report.author_label }} · {{ report.created_at|date:"M j, Y, g:i a" }}</p>
+                <p class="description">{{ report.body|linebreaksbr }}</p>
+                <div class="replies">
+                    {% for reply in report.replies.all %}
+                        <div class="reply" id="reply-{{ reply.pk }}">
+                            <p class="reply-meta">{{ reply.author_label }} · {{ reply.created_at|date:"M j, Y, g:i a" }}</p>
+                            <p class="description">{{ reply.body|linebreaksbr }}</p>
+                        </div>
+                    {% empty %}
+                        <p class="reply-meta">No replies yet.</p>
+                    {% endfor %}
+                    {% if user.is_authenticated %}
+                        <form class="reply-form" method="post" action="{% url 'condition_reply' space.pk report.pk %}">
+                            {% csrf_token %}
+                            <div class="field">
+                                <label for="{{ report.reply_form.body.id_for_label }}">Reply</label>
+                                {{ report.reply_form.body }}
+                                {{ report.reply_form.body.errors }}
+                            </div>
+                            <button class="button" type="submit">Reply</button>
+                        </form>
+                    {% endif %}
+                </div>
+            </article>
+        {% empty %}
+            <p class="note" style="margin-top: 18px;">No condition reports yet.</p>
+        {% endfor %}
+
+        {% if user.is_authenticated %}
+            <h3 class="thread-heading">Start a thread</h3>
+            <form method="post" action="{% url 'condition_report_create' space.pk %}">
+                {% csrf_token %}
+                <div class="field">
+                    <label for="{{ report_form.category.id_for_label }}">Condition</label>
+                    {{ report_form.category }}
+                    {{ report_form.category.errors }}
+                </div>
+                <div class="field">
+                    <label for="{{ report_form.body.id_for_label }}">Message</label>
+                    {{ report_form.body }}
+                    {{ report_form.body.errors }}
+                </div>
+                <button class="button" type="submit">Post thread</button>
+            </form>
+        {% endif %}
+    </section>
+{% endblock %}

@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Library, Space
+from .models import ConditionReply, ConditionReport, Library, Space
 
 
 class SpaceInline(admin.TabularInline):
@@ -20,3 +20,16 @@ class SpaceAdmin(admin.ModelAdmin):
     list_display = ("name", "library", "space_type", "floor", "capacity", "is_closed", "closure_reason")
     list_filter = ("space_type", "library", "is_closed", "closure_reason")
     search_fields = ("name", "library__name", "library__location")
+
+
+class ConditionReplyInline(admin.TabularInline):
+    model = ConditionReply
+    extra = 0
+
+
+@admin.register(ConditionReport)
+class ConditionReportAdmin(admin.ModelAdmin):
+    list_display = ("space", "category", "author", "created_at")
+    list_filter = ("category", "space__library")
+    search_fields = ("body", "space__name", "author__username", "author__email")
+    inlines = [ConditionReplyInline]

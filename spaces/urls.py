@@ -4,6 +4,17 @@ from . import views
 
 urlpatterns = [
     path("", views.space_list, name="space_list"),
+    path("<int:pk>/", views.space_detail, name="space_detail"),
+    path(
+        "<int:pk>/conditions/",
+        views.condition_report_create,
+        name="condition_report_create",
+    ),
+    path(
+        "<int:pk>/conditions/<int:report_pk>/reply/",
+        views.condition_reply,
+        name="condition_reply",
+    ),
     path("manage/", views.space_manage, name="space_manage"),
     path("manage/new/", views.space_create, name="space_create"),
     path("manage/<int:pk>/edit/", views.space_edit, name="space_edit"),

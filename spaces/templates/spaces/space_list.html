@@ -44,6 +44,9 @@
                 {% if space.description %}
                     <p class="description">{{ space.description }}</p>
                 {% endif %}
+                <div class="actions">
+                    <a class="button-secondary" href="{% url 'space_detail' space.pk %}">Condition reports{% if space.condition_report_count %} ({{ space.condition_report_count }}){% endif %}</a>
+                </div>
             </article>
         {% empty %}
             <p class="empty">No spaces match your search.</p>
