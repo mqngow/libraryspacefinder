@@ -1,31 +1,41 @@
+{% extends "spaces/base.html" %}
 {% load socialaccount %}
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Library Space Finder</title>
-</head>
-<body>
-    <h1>Library Space Finder</h1>
-    <p>Welcome to Library Space Finder!</p>
-    <p><a href="{% url 'space_list' %}">Browse library spaces</a></p>
+
+{% block title %}Home{% endblock %}
+
+{% block extra_head %}
+<style>
+    .hero { text-align: center; padding: 56px 28px; }
+    .hero h2 { font-size: 34px; margin: 0 0 12px; }
+    .hero .lede { max-width: 520px; margin: 0 auto 28px; font-size: 17px; }
+    .hero .actions { justify-content: center; margin: 0; }
+    .hero form { margin: 0; }
+    .signed-in { margin: 24px 0 0; color: #6b7280; font-size: 14px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="panel hero">
+    <h2>Find a place to study</h2>
+    <p class="lede">Browse study rooms and spaces across UVA libraries, check closures, and report issues.</p>
+
+    <div class="actions">
+        <a class="button" href="{% url 'space_list' %}">Browse spaces</a>
+        {% if user.is_authenticated %}
+            <form method="post" action="{% url 'account_logout' %}">
+                {% csrf_token %}
+                <button class="button-secondary" type="submit">Log out</button>
+            </form>
+        {% else %}
+            <form method="post" action="{% provider_login_url 'google' %}">
+                {% csrf_token %}
+                <button class="button-secondary" type="submit">Log in with Google</button>
+            </form>
+        {% endif %}
+    </div>
 
     {% if user.is_authenticated %}
-        <p>Signed in as {{ user.email|default:user.username }}</p>
-        <a href="{% url 'profile' %}">My Profile</a>
-        {% if user.is_staff %}
-            <a href="{% url 'space_manage' %}">Manage Spaces</a>
-        {% endif %}
-
-        <form method="post" action="{% url 'account_logout' %}">
-            {% csrf_token %}
-            <button type="submit">Log out</button>
-        </form>
-    {% else %}
-        <form method="post" action="{% provider_login_url 'google' %}">
-            {% csrf_token %}
-            <button type="submit">Log in with Google</button>
-        </form>
+        <p class="signed-in">Signed in as {{ user.email|default:user.username }}</p>
     {% endif %}
-</body>
-</html>
+</section>
+{% endblock %}
