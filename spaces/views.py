@@ -164,7 +164,7 @@ def space_detail(request, pk):
 @require_POST
 def condition_report_create(request, pk):
     space = _get_space(pk)
-    form = ConditionReportForm(request.POST)
+    form = ConditionReportForm(request.POST, request.FILES)
     if form.is_valid():
         report = form.save(commit=False)
         report.space = space

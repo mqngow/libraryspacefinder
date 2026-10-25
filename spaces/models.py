@@ -77,6 +77,7 @@ class ConditionReport(models.Model):
     )
     category = models.CharField("Condition", max_length=32, choices=Category.choices)
     body = models.TextField("Message")
+    image = models.ImageField("Photo", upload_to="condition_reports/", blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -92,6 +93,12 @@ class ConditionReport(models.Model):
     def can_delete(self, user):
         """Authors may delete their own threads; staff may delete any thread."""
         return user.is_authenticated and (user.is_staff or user.pk == self.author_id)
+
+    def delete(self, *args, **kwargs):
+        # Remove the uploaded photo from storage (S3 or local) along with the row.
+        if self.image:
+            self.image.delete(save=False)
+        return super().delete(*args, **kwargs)
 
 
 class ConditionReply(models.Model):

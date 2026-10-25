@@ -38,6 +38,11 @@
                 </ul>
                 <p class="thread-meta">{{ report.author_label }} · {{ report.created_at|date:"M j, Y, g:i a" }}</p>
                 <p class="description">{{ report.body|linebreaksbr }}</p>
+                {% if report.image %}
+                    <a href="{{ report.image.url }}" target="_blank" rel="noopener">
+                        <img class="report-image" src="{{ report.image.url }}" alt="Photo of the reported issue">
+                    </a>
+                {% endif %}
                 {% if report|can_delete:user %}
                     <form method="post" action="{% url 'condition_report_delete' space.pk report.pk %}" onsubmit="return confirm('Delete this thread and all its replies?');">
                         {% csrf_token %}
@@ -72,7 +77,7 @@
 
         {% if user.is_authenticated %}
             <h3 class="thread-heading">Start a thread</h3>
-            <form method="post" action="{% url 'condition_report_create' space.pk %}">
+            <form method="post" action="{% url 'condition_report_create' space.pk %}" enctype="multipart/form-data">
                 {% csrf_token %}
                 <div class="field">
                     <label for="{{ report_form.category.id_for_label }}">Condition</label>
@@ -83,6 +88,11 @@
                     <label for="{{ report_form.body.id_for_label }}">Message</label>
                     {{ report_form.body }}
                     {{ report_form.body.errors }}
+                </div>
+                <div class="field">
+                    <label for="{{ report_form.image.id_for_label }}">Photo (optional)</label>
+                    {{ report_form.image }}
+                    {{ report_form.image.errors }}
                 </div>
                 <button class="button" type="submit">Post thread</button>
             </form>

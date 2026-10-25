@@ -3,6 +3,7 @@ from django import forms
 from .models import ConditionReply, ConditionReport, Space
 
 MESSAGE_MAX_LENGTH = 2000
+IMAGE_MAX_BYTES = 5 * 1024 * 1024
 
 
 class SpaceForm(forms.ModelForm):
@@ -49,8 +50,8 @@ def _clean_message(body):
 class ConditionReportForm(forms.ModelForm):
     class Meta:
         model = ConditionReport
-        fields = ["category", "body"]
-        labels = {"body": "Message"}
+        fields = ["category", "body", "image"]
+        labels = {"body": "Message", "image": "Photo (optional)"}
         widgets = {
             "category": forms.Select(attrs={"class": "input"}),
             "body": forms.Textarea(
@@ -60,6 +61,9 @@ class ConditionReportForm(forms.ModelForm):
                     "maxlength": MESSAGE_MAX_LENGTH,
                     "placeholder": "What is wrong with this space?",
                 }
+            ),
+            "image": forms.ClearableFileInput(
+                attrs={"class": "input", "accept": "image/*"}
             ),
         }
 
@@ -73,6 +77,12 @@ class ConditionReportForm(forms.ModelForm):
 
     def clean_body(self):
         return _clean_message(self.cleaned_data["body"])
+
+    def clean_image(self):
+        image = self.cleaned_data.get("image")
+        if image and image.size > IMAGE_MAX_BYTES:
+            raise forms.ValidationError("Keep the photo under 5 MB.")
+        return image
 
 
 class ConditionReplyForm(forms.ModelForm):
