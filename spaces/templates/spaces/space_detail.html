@@ -1,4 +1,5 @@
 {% extends "spaces/base.html" %}
+{% load spaces_extras %}
 
 {% block title %}{{ space.name }}{% endblock %}
 
@@ -37,6 +38,12 @@
                 </ul>
                 <p class="thread-meta">{{ report.author_label }} · {{ report.created_at|date:"M j, Y, g:i a" }}</p>
                 <p class="description">{{ report.body|linebreaksbr }}</p>
+                {% if report|can_delete:user %}
+                    <form method="post" action="{% url 'condition_report_delete' space.pk report.pk %}" onsubmit="return confirm('Delete this thread and all its replies?');">
+                        {% csrf_token %}
+                        <button class="button-secondary button-small" type="submit">Delete thread</button>
+                    </form>
+                {% endif %}
                 <div class="replies">
                     {% for reply in report.replies.all %}
                         <div class="reply" id="reply-{{ reply.pk }}">

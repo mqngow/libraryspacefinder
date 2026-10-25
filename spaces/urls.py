@@ -15,6 +15,11 @@ urlpatterns = [
         views.condition_reply,
         name="condition_reply",
     ),
+    path(
+        "<int:pk>/conditions/<int:report_pk>/delete/",
+        views.condition_report_delete,
+        name="condition_report_delete",
+    ),
     path("manage/", views.space_manage, name="space_manage"),
     path("manage/new/", views.space_create, name="space_create"),
     path("manage/<int:pk>/edit/", views.space_edit, name="space_edit"),

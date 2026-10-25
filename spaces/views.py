@@ -198,3 +198,15 @@ def condition_reply(request, pk, report_pk):
         reply_form=form,
         reply_report_id=report.pk,
     )
+
+
+@login_required
+@require_POST
+def condition_report_delete(request, pk, report_pk):
+    space = _get_space(pk)
+    report = get_object_or_404(ConditionReport, pk=report_pk, space=space)
+    if not report.can_delete(request.user):
+        return render(request, "spaces/forbidden.html", status=403)
+    report.delete()
+    messages.success(request, "Condition report deleted.")
+    return redirect("space_detail", pk=space.pk)

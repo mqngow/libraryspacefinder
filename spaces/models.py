@@ -89,6 +89,10 @@ class ConditionReport(models.Model):
     def author_label(self):
         return display_name(self.author)
 
+    def can_delete(self, user):
+        """Authors may delete their own threads; staff may delete any thread."""
+        return user.is_authenticated and (user.is_staff or user.pk == self.author_id)
+
 
 class ConditionReply(models.Model):
     """A reply under a condition-report thread."""
