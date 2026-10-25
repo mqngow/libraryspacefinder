@@ -238,6 +238,12 @@ if USE_S3:
             # AWS region, e.g. us-east-2
             "region_name": os.environ["AWS_S3_REGION_NAME"],
 
+            # Sign URLs against the regional endpoint with SigV4.
+            # Our account-regional ("-an") bucket rejects global-endpoint URLs.
+            "endpoint_url": f"https://s3.{os.environ['AWS_S3_REGION_NAME']}.amazonaws.com",
+            "signature_version": "s3v4",
+            "addressing_style": "virtual",
+
             # Upload files under media/
             "location": "media",
 
