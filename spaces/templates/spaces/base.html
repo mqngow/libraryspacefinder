@@ -353,7 +353,7 @@
             </nav>
         </div>
     </header>
-    <main class="container">
+    <main class="container {% block main_class %}{% endblock %}">
         {% if messages %}
             <ul class="flash">
                 {% for message in messages %}
