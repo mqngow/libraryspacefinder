@@ -109,3 +109,41 @@ class ProfilePictureTests(TestCase):
         profile.delete()
 
         self.assertFalse(storage.exists(name))
+
+    def test_profile_page_offers_to_change_an_existing_picture(self):
+        self.client.post(self.upload_url, {"picture": png_upload()})
+
+        response = self.client.get(reverse("profile"))
+
+        self.assertContains(response, f'action="{self.upload_url}"')
+        self.assertContains(response, "Change picture")
+
+    def test_changing_picture_replaces_it_and_removes_the_old_file(self):
+        self.client.post(self.upload_url, {"picture": png_upload("old.png")})
+        old = Profile.objects.get(user=self.user).picture
+        storage, old_name = old.storage, old.name
+
+        response = self.client.post(
+            self.upload_url,
+            {"picture": png_upload("new.png", color="blue")},
+            follow=True,
+        )
+
+        new = Profile.objects.get(user=self.user).picture
+        self.assertNotEqual(new.name, old_name)
+        self.assertTrue(storage.exists(new.name))
+        self.assertFalse(storage.exists(old_name))
+        self.assertContains(response, new.url)
+        self.assertContains(response, "Profile picture changed.")
+
+    def test_invalid_change_keeps_the_current_picture(self):
+        self.client.post(self.upload_url, {"picture": png_upload()})
+        current = Profile.objects.get(user=self.user).picture
+        bogus = SimpleUploadedFile("notes.png", b"not an image", content_type="image/png")
+
+        response = self.client.post(self.upload_url, {"picture": bogus})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Profile.objects.get(user=self.user).picture.name, current.name)
+        self.assertTrue(current.storage.exists(current.name))
+        self.assertContains(response, current.url)

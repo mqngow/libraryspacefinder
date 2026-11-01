@@ -260,19 +260,25 @@
                     {% endfor %}
                 {% endif %}
 
-                {% if not profile.picture %}
-                    <h3 class="section-title">Profile Picture</h3>
+                <h3 class="section-title">Profile Picture</h3>
 
-                    <form class="picture-form" method="post" action="{% url 'profile_picture_upload' %}" enctype="multipart/form-data">
-                        {% csrf_token %}
-                        <label for="{{ picture_form.picture.id_for_label }}">Upload a profile picture (max 5 MB)</label>
-                        {{ picture_form.picture }}
-                        {% for error in picture_form.picture.errors %}
-                            <div class="field-error">{{ error }}</div>
-                        {% endfor %}
-                        <button type="submit" class="upload-button">Upload picture</button>
-                    </form>
-                {% endif %}
+                <form class="picture-form" method="post" action="{% url 'profile_picture_upload' %}" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <label for="{{ picture_form.picture.id_for_label }}">
+                        {% if profile.picture %}
+                            Choose a new picture to replace your current one (max 5 MB)
+                        {% else %}
+                            Upload a profile picture (max 5 MB)
+                        {% endif %}
+                    </label>
+                    {{ picture_form.picture }}
+                    {% for error in picture_form.picture.errors %}
+                        <div class="field-error">{{ error }}</div>
+                    {% endfor %}
+                    <button type="submit" class="upload-button">
+                        {% if profile.picture %}Change picture{% else %}Upload picture{% endif %}
+                    </button>
+                </form>
 
                 <h3 class="section-title">Account Information</h3>
 

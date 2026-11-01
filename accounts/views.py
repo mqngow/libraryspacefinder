@@ -28,14 +28,20 @@ def profile(request):
 @login_required
 @require_POST
 def profile_picture_upload(request):
+    """Upload a profile picture, or replace the current one."""
     profile = Profile.for_user(request.user)
-    if profile.picture:
-        messages.error(request, "You already have a profile picture.")
-        return redirect("profile")
+    old_picture = profile.picture.name
 
     form = ProfilePictureForm(request.POST, request.FILES, instance=profile)
     if form.is_valid():
         form.save()
-        messages.success(request, "Profile picture uploaded.")
+        # Remove the replaced picture from storage (S3 or local) so it is not orphaned.
+        if old_picture and old_picture != profile.picture.name:
+            profile.picture.storage.delete(old_picture)
+            messages.success(request, "Profile picture changed.")
+        else:
+            messages.success(request, "Profile picture uploaded.")
         return redirect("profile")
-    return _render_profile(request, profile, picture_form=form)
+
+    # Re-read the profile so the page keeps showing the current picture.
+    return _render_profile(request, Profile.for_user(request.user), picture_form=form)
