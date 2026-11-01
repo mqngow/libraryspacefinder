@@ -3,4 +3,5 @@ from . import views
 
 urlpatterns = [
     path('profile/', views.profile, name='profile'),
+    path('profile/picture/', views.profile_picture_upload, name='profile_picture_upload'),
 ]
