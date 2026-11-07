@@ -13,7 +13,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='space',
             name='availability_status',
-            field=models.CharField(choices=[('available', 'Available now'), ('occupied', 'Currently reserved'), ('unknown', 'Check reservation page')], default='unknown', max_length=32, verbose_name='Live availability'),
+            field=models.CharField(choices=[('available', 'Available now'), ('occupied', 'Currently reserved / unavailable'), ('unknown', 'Not checked yet')], default='unknown', max_length=32, verbose_name='Live availability'),
         ),
         migrations.AddField(
             model_name='space',

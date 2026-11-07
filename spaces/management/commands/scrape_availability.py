@@ -11,3 +11,4 @@ class Command(BaseCommand):
         self.stdout.write(
             self.style.SUCCESS(f"Updated availability for {updated} space(s).")
         )
+

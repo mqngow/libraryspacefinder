@@ -29,8 +29,8 @@ class Space(models.Model):
 
     class AvailabilityStatus(models.TextChoices):
         AVAILABLE = "available", "Available now"
-        OCCUPIED = "occupied", "Currently reserved"
-        UNKNOWN = "unknown", "Check reservation page"
+        OCCUPIED = "occupied", "Currently reserved / unavailable"
+        UNKNOWN = "unknown", "Not checked yet"
 
     library = models.ForeignKey(
         Library,

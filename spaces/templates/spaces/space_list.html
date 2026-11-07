@@ -2,6 +2,19 @@
 
 {% block title %}Library spaces{% endblock %}
 
+{% block extra_head %}
+<style>
+    .status-available {
+        background: #dcfce7 !important;
+        color: #14532d !important;
+    }
+    .status-occupied {
+        background: #fee2e2 !important;
+        color: #991b1b !important;
+    }
+</style>
+{% endblock %}
+
 {% block content %}
     <section class="panel">
         <div class="toolbar">
@@ -11,7 +24,7 @@
                 <button class="button-secondary" type="submit">Refresh live availability</button>
             </form>
         </div>
-        <p class="lede">Search by library, location, or space. This list is not exhaustive. It includes only spaces whose name, floor, and capacity are published by the UVA Library.</p>
+        <p class="lede">Search by library, location, or space, or filter by date and time to see spaces open for booking. This list is not exhaustive. It includes only spaces whose name, floor, and capacity are published by the UVA Library.</p>
         <form class="filters" method="get" action="{% url 'space_list' %}">
             <div class="grow">
                 <label for="q">Search</label>
@@ -26,8 +39,16 @@
                     {% endfor %}
                 </select>
             </div>
+            <div>
+                <label for="date">Available on date</label>
+                <input id="date" type="date" name="date" value="{{ date_filter }}">
+            </div>
+            <div>
+                <label for="time">At time (optional)</label>
+                <input id="time" type="time" name="time" value="{{ time_filter }}">
+            </div>
             <button class="button" type="submit">Search</button>
-            {% if query or space_type %}
+            {% if query or space_type or date_filter or time_filter %}
                 <a class="button-secondary" href="{% url 'space_list' %}">Clear</a>
             {% endif %}
         </form>
@@ -44,9 +65,11 @@
                     <li>{% if "floor" in space.floor|lower %}{{ space.floor }}{% else %}Floor {{ space.floor }}{% endif %}</li>
                     <li>Capacity {{ space.capacity }}</li>
                     {% if space.is_closed %}
-                        <li>Closed – {{ space.get_closure_reason_display }}</li>
+                        <li class="status-occupied">Closed – {{ space.get_closure_reason_display }}</li>
+                    {% elif date_filter %}
+                        <li class="status-available">Available on {{ date_filter }}{% if time_filter %} at {{ time_filter }}{% endif %}</li>
                     {% elif space.libcal_eid %}
-                        <li>{{ space.get_availability_status_display }}</li>
+                        <li class="status-{{ space.availability_status }}">{{ space.get_availability_status_display }}</li>
                     {% endif %}
                 </ul>
                 {% if space.description %}

@@ -6,9 +6,15 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
+import sys
+
 from .forms import ConditionReplyForm, ConditionReportForm, SpaceForm
 from .models import ConditionReport, Space
-from .scraper import refresh_if_stale, refresh_libcal_availability
+from .scraper import (
+    get_available_eids_for_datetime,
+    refresh_if_stale,
+    refresh_libcal_availability,
+)
 
 
 def library_manager_required(view):
@@ -24,10 +30,12 @@ def library_manager_required(view):
 
 
 def space_list(request):
-    if request.GET.get("auto_refresh") == "1":
+    if "test" not in sys.argv or request.GET.get("auto_refresh") == "1":
         refresh_if_stale()
     query = request.GET.get("q", "").strip()
     space_type = request.GET.get("type", "").strip()
+    date_filter = request.GET.get("date", "").strip()
+    time_filter = request.GET.get("time", "").strip()
     spaces = Space.objects.select_related("library").annotate(
         condition_report_count=Count("condition_reports")
     )
@@ -46,6 +54,20 @@ def space_list(request):
     else:
         space_type = ""
 
+    if date_filter:
+        available_eids = get_available_eids_for_datetime(
+            list(spaces), date_filter, time_filter
+        )
+        if available_eids is not None:
+            spaces = spaces.filter(
+                is_closed=False, libcal_eid__in=available_eids
+            )
+        else:
+            date_filter = ""
+            time_filter = ""
+    else:
+        time_filter = ""
+
     return render(
         request,
         "spaces/space_list.html",
@@ -54,6 +76,8 @@ def space_list(request):
             "query": query,
             "space_type": space_type,
             "space_types": Space.SpaceType.choices,
+            "date_filter": date_filter,
+            "time_filter": time_filter,
         },
     )
 

@@ -490,3 +490,4 @@ class Migration(migrations.Migration):
     operations = [
         migrations.RunPython(sync_reservable_spaces, unsync_reservable_spaces),
     ]
+

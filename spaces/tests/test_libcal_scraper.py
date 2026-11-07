@@ -99,3 +99,37 @@ class LibCalAvailabilityScraperTests(TestCase):
         mock_fetch.reset_mock()
         call_command("scrape_availability")
         self.assertTrue(mock_fetch.called)
+
+
+    @mock.patch("spaces.scraper.fetch_location_slots")
+    def test_date_and_time_filter_returns_only_available_spaces(self, mock_fetch):
+        # 318 C (168175) is occupied at 14:00, 318 D (168177) is available at 14:00
+        mock_fetch.return_value = [
+            {
+                "itemId": 168175,
+                "start": "2026-11-09 14:00:00",
+                "end": "2026-11-09 14:30:00",
+                "className": "s-lc-eq-checkout",
+            },
+            {
+                "itemId": 168177,
+                "start": "2026-11-09 14:00:00",
+                "end": "2026-11-09 14:30:00",
+            },
+        ]
+
+        by_date_and_time = self.client.get(
+            reverse("space_list"),
+            {"date": "2026-11-09", "time": "14:00"},
+        )
+        self.assertContains(by_date_and_time, "318 D")
+        self.assertNotContains(by_date_and_time, "318 C")
+        self.assertContains(by_date_and_time, "Available on 2026-11-09 at 14:00")
+
+        by_date_only = self.client.get(
+            reverse("space_list"),
+            {"date": "2026-11-09"},
+        )
+        self.assertContains(by_date_only, "318 D")
+        self.assertNotContains(by_date_only, "318 C")
+        self.assertContains(by_date_only, "Available on 2026-11-09")

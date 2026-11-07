@@ -44,11 +44,9 @@ def fetch_location_slots(lid, target_dt=None):
 
 
 def compute_space_status(slots, eid, now=None):
-    """Determine if a space (eid) is AVAILABLE, OCCUPIED, or UNKNOWN right now."""
+    """Determine if a space (eid) is AVAILABLE or OCCUPIED at a specific datetime."""
     now_local = (now or timezone.now()).astimezone(LIBCAL_TIMEZONE).replace(tzinfo=None)
     item_slots = [s for s in slots if s.get("itemId") == eid]
-    if not item_slots:
-        return Space.AvailabilityStatus.UNKNOWN
 
     for slot in item_slots:
         try:
@@ -61,7 +59,65 @@ def compute_space_status(slots, eid, now=None):
                 return Space.AvailabilityStatus.OCCUPIED
             return Space.AvailabilityStatus.AVAILABLE
 
-    return Space.AvailabilityStatus.UNKNOWN
+    # If LibCal has no open slot for the requested time (e.g. outside reservable hours),
+    # the space is not available for reservation at that time.
+    return Space.AvailabilityStatus.OCCUPIED
+
+
+def compute_space_day_status(slots, eid, target_date):
+    """Determine if a space has any open slots on target_date (YYYY-MM-DD)."""
+    for slot in slots:
+        if slot.get("itemId") != eid:
+            continue
+        if slot.get("start", "").startswith(target_date) and not slot.get("className"):
+            return Space.AvailabilityStatus.AVAILABLE
+    return Space.AvailabilityStatus.OCCUPIED
+
+
+def get_available_eids_for_datetime(spaces, date_str, time_str=""):
+    """Query LibCal for the given date (and optional HH:MM time) and return the set of available libcal_eids."""
+    try:
+        parsed_date = datetime.strptime(date_str, "%Y-%m-%d").date()
+    except ValueError:
+        return None
+
+    target_time = None
+    if time_str:
+        try:
+            target_time = datetime.strptime(time_str, "%H:%M").time()
+        except ValueError:
+            target_time = None
+
+    target_dt = datetime(
+        parsed_date.year,
+        parsed_date.month,
+        parsed_date.day,
+        target_time.hour if target_time else 12,
+        target_time.minute if target_time else 0,
+        tzinfo=LIBCAL_TIMEZONE,
+    )
+
+    lids = sorted({space.libcal_lid for space in spaces if space.libcal_lid})
+    slots_by_lid = {}
+    for lid in lids:
+        try:
+            slots_by_lid[lid] = fetch_location_slots(lid, target_dt=target_dt)
+        except Exception:
+            slots_by_lid[lid] = []
+
+    available_eids = set()
+    for space in spaces:
+        if not space.libcal_eid or not space.libcal_lid:
+            continue
+        slots = slots_by_lid.get(space.libcal_lid, [])
+        if target_time is not None:
+            status = compute_space_status(slots, space.libcal_eid, now=target_dt)
+        else:
+            status = compute_space_day_status(slots, space.libcal_eid, date_str)
+        if status == Space.AvailabilityStatus.AVAILABLE:
+            available_eids.add(space.libcal_eid)
+
+    return available_eids
 
 
 def refresh_libcal_availability(now=None):
