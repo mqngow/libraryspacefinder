@@ -390,7 +390,10 @@
             <nav>
                 <a href="{% url 'space_list' %}">Browse spaces</a>
                 {% if user.is_authenticated %}
+                    <a href="{% url 'inbox' %}">Messages</a>
                     <a href="{% url 'profile' %}">My Profile</a>
+                {% else %}
+                    <a href="{% url 'account_login' %}">Log in</a>
                 {% endif %}
                 {% if user.is_staff %}
                     <a href="{% url 'space_manage' %}">Manage Spaces</a>
