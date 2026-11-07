@@ -1,6 +1,20 @@
 from django.conf import settings
 from django.db import models
 
+UVA_EMAIL_DOMAIN = "@virginia.edu"
+
+
+def is_uva_verified(user):
+    """True when the user has a verified @virginia.edu address, which Google
+    sign-in with a UVA account records."""
+    if not user.is_authenticated:
+        return False
+    # .all() so a prefetch of emailaddress_set is reused instead of a new query.
+    return any(
+        address.verified and address.email.lower().endswith(UVA_EMAIL_DOMAIN)
+        for address in user.emailaddress_set.all()
+    )
+
 
 class Profile(models.Model):
     """Extra per-user data, such as the profile picture."""

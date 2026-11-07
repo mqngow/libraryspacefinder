@@ -31,7 +31,6 @@ jobs:
 
     env:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/libraryspacefinder
-      CI: "true"
 
     steps:
       - uses: actions/checkout@v7
@@ -78,7 +77,6 @@ jobs:
     env:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/libraryspacefinder
       DEBUG: "False"
-      CI: "true"
       DJANGO_SECRET_KEY: ci-only-placeholder-key-never-used-outside-this-workflow-0123456789
       GOOGLE_CLIENT_ID: ci-placeholder-client-id
       GOOGLE_CLIENT_SECRET: ci-placeholder-client-secret
@@ -95,7 +93,7 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Django deployment checks
-        run: python manage.py check --deploy
+        run: python manage.py check --deploy --fail-level WARNING
 
       # Heroku runs collectstatic while building the app.
       - name: Collect static files
@@ -105,8 +103,11 @@ jobs:
       - name: Run migrations
         run: python manage.py migrate --noinput
 
-      # The web command from the Procfile.
+      # The web command from the Procfile. Heroku's router serves https;
+      # here the smoke test talks plain http, so allow it for this server.
       - name: Start gunicorn
+        env:
+          DJANGO_ALLOW_HTTP: "1"
         run: >-
           gunicorn libraryspacefinder.wsgi
           --bind 127.0.0.1:8000

@@ -6,7 +6,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
 from .forms import ProfilePictureForm
-from .models import Profile
+from .models import Profile, is_uva_verified
 
 
 def _render_profile(request, profile, picture_form=None):
@@ -16,6 +16,7 @@ def _render_profile(request, profile, picture_form=None):
         {
             "profile": profile,
             "picture_form": picture_form or ProfilePictureForm(),
+            "uva_verified": is_uva_verified(request.user),
         },
     )
 

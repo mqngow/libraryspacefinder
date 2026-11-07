@@ -2,6 +2,8 @@ from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models
 
+from accounts.models import is_uva_verified
+
 
 class Library(models.Model):
     name = models.CharField(max_length=200)
@@ -90,6 +92,10 @@ class ConditionReport(models.Model):
     def author_label(self):
         return display_name(self.author)
 
+    @property
+    def author_verified(self):
+        return is_uva_verified(self.author)
+
     def can_delete(self, user):
         """Authors may delete their own threads; staff may delete any thread."""
         return user.is_authenticated and (user.is_staff or user.pk == self.author_id)
@@ -126,3 +132,7 @@ class ConditionReply(models.Model):
     @property
     def author_label(self):
         return display_name(self.author)
+
+    @property
+    def author_verified(self):
+        return is_uva_verified(self.author)
