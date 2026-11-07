@@ -69,7 +69,7 @@
                     {% elif date_filter %}
                         <li class="status-available">Available on {{ date_filter }}{% if time_filter %} at {{ time_filter }}{% endif %}</li>
                     {% elif space.libcal_eid %}
-                        <li class="status-{{ space.availability_status }}">{{ space.get_availability_status_display }}</li>
+                        <li class="status-{{ space.availability_status }}">{{ space.availability_label }}</li>
                     {% endif %}
                 </ul>
                 {% if space.description %}

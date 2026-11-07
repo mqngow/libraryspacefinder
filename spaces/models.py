@@ -28,8 +28,8 @@ class Space(models.Model):
         PRIVATE_EVENT = "private_event", "Private event"
 
     class AvailabilityStatus(models.TextChoices):
-        AVAILABLE = "available", "Available now"
-        OCCUPIED = "occupied", "Currently reserved / unavailable"
+        AVAILABLE = "available", "Available today"
+        OCCUPIED = "occupied", "No available bookings for today"
         UNKNOWN = "unknown", "Not checked yet"
 
     library = models.ForeignKey(
@@ -69,6 +69,11 @@ class Space(models.Model):
         choices=AvailabilityStatus.choices,
         default=AvailabilityStatus.UNKNOWN,
     )
+    earliest_available_time = models.CharField(
+        "Earliest reservation time today",
+        max_length=32,
+        blank=True,
+    )
     availability_updated_at = models.DateTimeField(
         "Availability last updated",
         null=True,
@@ -80,6 +85,16 @@ class Space(models.Model):
 
     def __str__(self):
         return self.name
+
+    @property
+    def availability_label(self):
+        if self.availability_status == self.AvailabilityStatus.AVAILABLE:
+            if self.earliest_available_time:
+                return f"Available today (earliest: {self.earliest_available_time})"
+            return "Available today"
+        if self.availability_status == self.AvailabilityStatus.OCCUPIED:
+            return "No available bookings for today"
+        return "Not checked yet"
 
 
 def display_name(user):

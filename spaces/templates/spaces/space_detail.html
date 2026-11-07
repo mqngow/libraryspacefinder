@@ -17,7 +17,7 @@
             {% if space.is_closed %}
                 <li>Closed – {{ space.get_closure_reason_display }}</li>
             {% elif space.libcal_eid %}
-                <li>{{ space.get_availability_status_display }}</li>
+                <li>{{ space.availability_label }}</li>
             {% endif %}
         </ul>
         {% if space.description %}

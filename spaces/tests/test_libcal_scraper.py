@@ -62,8 +62,8 @@ class LibCalAvailabilityScraperTests(TestCase):
         mock_fetch.return_value = [
             {
                 "itemId": self.space.libcal_eid,
-                "start": "2026-11-07 14:00:00",
-                "end": "2026-11-07 14:30:00",
+                "start": "2026-11-07 18:00:00",
+                "end": "2026-11-07 18:30:00",
             }
         ]
         updated = refresh_libcal_availability(now=self.now)
@@ -71,6 +71,10 @@ class LibCalAvailabilityScraperTests(TestCase):
         self.space.refresh_from_db()
         self.assertEqual(
             self.space.availability_status, Space.AvailabilityStatus.AVAILABLE
+        )
+        self.assertEqual(self.space.earliest_available_time, "6:00 PM")
+        self.assertEqual(
+            self.space.availability_label, "Available today (earliest: 6:00 PM)"
         )
         self.assertEqual(self.space.availability_updated_at, self.now)
 

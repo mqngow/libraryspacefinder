@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 import sys
 
 from django.contrib import messages
@@ -31,31 +31,53 @@ def library_manager_required(view):
     return wrapper
 
 
+def _earliest_time_sort_key(label):
+    if label == "Now":
+        return (0, 0)
+    try:
+        dt = datetime.strptime(label, "%I:%M %p")
+        return (1, dt.hour * 60 + dt.minute)
+    except ValueError:
+        return (2, 0)
+
+
 def home(request):
-    """Home page showing per-library available space counts and 1-hour average crowd ratings."""
+    """Home page showing per-library available space counts for today and 1-hour average crowd ratings."""
     if "test" not in sys.argv:
         refresh_if_stale()
     cutoff = timezone.now() - timedelta(hours=1)
-    libraries = Library.objects.annotate(
-        total_spaces=Count("spaces", distinct=True),
-        available_spaces=Count(
-            "spaces",
-            filter=Q(
-                spaces__is_closed=False,
-                spaces__availability_status=Space.AvailabilityStatus.AVAILABLE,
+    libraries = list(
+        Library.objects.prefetch_related("spaces").annotate(
+            total_spaces=Count("spaces", distinct=True),
+            available_spaces=Count(
+                "spaces",
+                filter=Q(
+                    spaces__is_closed=False,
+                    spaces__availability_status=Space.AvailabilityStatus.AVAILABLE,
+                ),
+                distinct=True,
             ),
-            distinct=True,
-        ),
-        crowd_avg=Avg(
-            "crowd_ratings__score",
-            filter=Q(crowd_ratings__created_at__gte=cutoff),
-        ),
-        crowd_count=Count(
-            "crowd_ratings",
-            filter=Q(crowd_ratings__created_at__gte=cutoff),
-            distinct=True,
-        ),
+            crowd_avg=Avg(
+                "crowd_ratings__score",
+                filter=Q(crowd_ratings__created_at__gte=cutoff),
+            ),
+            crowd_count=Count(
+                "crowd_ratings",
+                filter=Q(crowd_ratings__created_at__gte=cutoff),
+                distinct=True,
+            ),
+        )
     )
+    for lib in libraries:
+        times = [
+            s.earliest_available_time
+            for s in lib.spaces.all()
+            if not s.is_closed
+            and s.availability_status == Space.AvailabilityStatus.AVAILABLE
+            and s.earliest_available_time
+        ]
+        lib.earliest_time = min(times, key=_earliest_time_sort_key) if times else ""
+
     return render(
         request,
         "home.html",

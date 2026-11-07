@@ -16,15 +16,32 @@ class HomeCrowdAndAvailabilityCounterTests(TestCase):
 
     def test_home_displays_available_spaces_counter_per_library(self):
         self.library.spaces.update(
-            availability_status=Space.AvailabilityStatus.OCCUPIED
+            availability_status=Space.AvailabilityStatus.OCCUPIED,
+            earliest_available_time="",
         )
         self.space.availability_status = Space.AvailabilityStatus.AVAILABLE
-        self.space.save(update_fields=["availability_status"])
+        self.space.earliest_available_time = "6:00 PM"
+        self.space.save(
+            update_fields=["availability_status", "earliest_available_time"]
+        )
 
         total = self.library.spaces.count()
         response = self.client.get(reverse("home"))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, f"1 of {total} spaces available now")
+        self.assertContains(
+            response,
+            f"Available today (1 of {total} spaces · Earliest: 6:00 PM)",
+        )
+
+        self.library.spaces.update(
+            availability_status=Space.AvailabilityStatus.OCCUPIED,
+            earliest_available_time="",
+        )
+        response_none = self.client.get(reverse("home"))
+        self.assertContains(
+            response_none,
+            f"No available bookings for today (0 of {total} spaces)",
+        )
 
     def test_submitting_crowd_ratings_averages_over_last_hour_only(self):
         url = reverse("rate_library_crowd", args=[self.library.pk])

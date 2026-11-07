@@ -88,9 +88,15 @@
                 <h3><a href="{% url 'space_list' %}?q={{ library.name|urlencode }}">{{ library.name }}</a></h3>
                 <p class="location">{{ library.location }}</p>
                 <ul class="meta">
-                    <li class="{% if library.available_spaces %}avail-pill{% else %}full-pill{% endif %}">
-                        {{ library.available_spaces }} of {{ library.total_spaces }} spaces available now
-                    </li>
+                    {% if library.available_spaces %}
+                        <li class="avail-pill">
+                            Available today ({{ library.available_spaces }} of {{ library.total_spaces }} spaces{% if library.earliest_time %} · Earliest: {{ library.earliest_time }}{% endif %})
+                        </li>
+                    {% else %}
+                        <li class="full-pill">
+                            No available bookings for today (0 of {{ library.total_spaces }} spaces)
+                        </li>
+                    {% endif %}
                     <li>
                         {% if library.crowd_avg %}
                             How crowded: {{ library.crowd_avg|floatformat:1 }} / 10 ({{ library.crowd_count }} report{{ library.crowd_count|pluralize }} this hour)

@@ -12,6 +12,13 @@ LIBCAL_TIMEZONE = ZoneInfo("America/New_York")
 REFRESH_INTERVAL = timedelta(minutes=15)
 
 
+def _format_slot_time(dt):
+    """Format a datetime as '6:00 PM'."""
+    hour = dt.hour % 12 or 12
+    am_pm = "AM" if dt.hour < 12 else "PM"
+    return f"{hour}:{dt.minute:02d} {am_pm}"
+
+
 def fetch_location_slots(lid, target_dt=None):
     """Fetch slot availability from UVA LibCal for a given location ID (lid)."""
     now_local = (target_dt or timezone.now()).astimezone(LIBCAL_TIMEZONE)
@@ -43,24 +50,57 @@ def fetch_location_slots(lid, target_dt=None):
     return response.json().get("slots", [])
 
 
-def compute_space_status(slots, eid, now=None):
-    """Determine if a space (eid) is AVAILABLE or OCCUPIED at a specific datetime."""
+def compute_space_today_availability(slots, eid, now=None):
+    """Return (status, earliest_time_label) for a space (eid) for the rest of today."""
     now_local = (now or timezone.now()).astimezone(LIBCAL_TIMEZONE).replace(tzinfo=None)
+    today_str = now_local.strftime("%Y-%m-%d")
     item_slots = [s for s in slots if s.get("itemId") == eid]
 
+    open_slots = []
     for slot in item_slots:
+        if slot.get("className"):
+            continue
         try:
             start = datetime.strptime(slot["start"], "%Y-%m-%d %H:%M:%S")
             end = datetime.strptime(slot["end"], "%Y-%m-%d %H:%M:%S")
         except (KeyError, ValueError):
             continue
-        if start <= now_local < end:
+        if not slot["start"].startswith(today_str):
+            continue
+        if end > now_local:
+            open_slots.append((start, end))
+
+    if not open_slots:
+        return Space.AvailabilityStatus.OCCUPIED, ""
+
+    open_slots.sort(key=lambda pair: pair[0])
+    earliest_start, earliest_end = open_slots[0]
+    if earliest_start <= now_local < earliest_end:
+        return Space.AvailabilityStatus.AVAILABLE, "Now"
+    return Space.AvailabilityStatus.AVAILABLE, _format_slot_time(earliest_start)
+
+
+def compute_space_status(slots, eid, now=None):
+    """Determine if a space (eid) is AVAILABLE today or OCCUPIED."""
+    status, _ = compute_space_today_availability(slots, eid, now=now)
+    return status
+
+
+def compute_space_at_exact_time(slots, eid, target_dt):
+    """Determine if a space (eid) is available at an exact datetime."""
+    target_naive = target_dt.astimezone(LIBCAL_TIMEZONE).replace(tzinfo=None)
+    for slot in slots:
+        if slot.get("itemId") != eid:
+            continue
+        try:
+            start = datetime.strptime(slot["start"], "%Y-%m-%d %H:%M:%S")
+            end = datetime.strptime(slot["end"], "%Y-%m-%d %H:%M:%S")
+        except (KeyError, ValueError):
+            continue
+        if start <= target_naive < end:
             if slot.get("className"):
                 return Space.AvailabilityStatus.OCCUPIED
             return Space.AvailabilityStatus.AVAILABLE
-
-    # If LibCal has no open slot for the requested time (e.g. outside reservable hours),
-    # the space is not available for reservation at that time.
     return Space.AvailabilityStatus.OCCUPIED
 
 
@@ -111,7 +151,7 @@ def get_available_eids_for_datetime(spaces, date_str, time_str=""):
             continue
         slots = slots_by_lid.get(space.libcal_lid, [])
         if target_time is not None:
-            status = compute_space_status(slots, space.libcal_eid, now=target_dt)
+            status = compute_space_at_exact_time(slots, space.libcal_eid, target_dt)
         else:
             status = compute_space_day_status(slots, space.libcal_eid, date_str)
         if status == Space.AvailabilityStatus.AVAILABLE:
@@ -121,7 +161,7 @@ def get_available_eids_for_datetime(spaces, date_str, time_str=""):
 
 
 def refresh_libcal_availability(now=None):
-    """Scrape UVA LibCal for all linked spaces and update their availability_status."""
+    """Scrape UVA LibCal for all linked spaces and update their today availability & earliest time."""
     now = now or timezone.now()
     spaces = list(
         Space.objects.filter(
@@ -144,12 +184,18 @@ def refresh_libcal_availability(now=None):
         slots = slots_by_lid.get(space.libcal_lid)
         if slots is None:
             continue
-        space.availability_status = compute_space_status(
+        status, earliest_time = compute_space_today_availability(
             slots, space.libcal_eid, now=now
         )
+        space.availability_status = status
+        space.earliest_available_time = earliest_time
         space.availability_updated_at = now
         space.save(
-            update_fields=["availability_status", "availability_updated_at"]
+            update_fields=[
+                "availability_status",
+                "earliest_available_time",
+                "availability_updated_at",
+            ]
         )
         updated += 1
 
