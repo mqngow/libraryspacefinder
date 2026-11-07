@@ -1,5 +1,5 @@
 from django.conf import settings
-from django.core.validators import MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 from accounts.models import is_uva_verified
@@ -166,3 +166,32 @@ class ConditionReply(models.Model):
     @property
     def author_verified(self):
         return is_uva_verified(self.author)
+
+
+
+class CrowdRating(models.Model):
+    """A 1–10 crowd rating submitted for a library, averaged over the last hour."""
+
+    library = models.ForeignKey(
+        Library,
+        on_delete=models.CASCADE,
+        related_name="crowd_ratings",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="crowd_ratings",
+    )
+    score = models.PositiveSmallIntegerField(
+        "How crowded (1–10)",
+        validators=[MinValueValidator(1), MaxValueValidator(10)],
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self):
+        return f"{self.library}: {self.score}/10"

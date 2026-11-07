@@ -1,15 +1,17 @@
+from datetime import timedelta
+import sys
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db.models import Count, Q
+from django.db.models import Avg, Count, Q
 from django.http import HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-import sys
-
 from .forms import ConditionReplyForm, ConditionReportForm, SpaceForm
-from .models import ConditionReport, Space
+from .models import ConditionReport, CrowdRating, Library, Space
 from .scraper import (
     get_available_eids_for_datetime,
     refresh_if_stale,
@@ -27,6 +29,64 @@ def library_manager_required(view):
         return view(request, *args, **kwargs)
 
     return wrapper
+
+
+def home(request):
+    """Home page showing per-library available space counts and 1-hour average crowd ratings."""
+    if "test" not in sys.argv:
+        refresh_if_stale()
+    cutoff = timezone.now() - timedelta(hours=1)
+    libraries = Library.objects.annotate(
+        total_spaces=Count("spaces", distinct=True),
+        available_spaces=Count(
+            "spaces",
+            filter=Q(
+                spaces__is_closed=False,
+                spaces__availability_status=Space.AvailabilityStatus.AVAILABLE,
+            ),
+            distinct=True,
+        ),
+        crowd_avg=Avg(
+            "crowd_ratings__score",
+            filter=Q(crowd_ratings__created_at__gte=cutoff),
+        ),
+        crowd_count=Count(
+            "crowd_ratings",
+            filter=Q(crowd_ratings__created_at__gte=cutoff),
+            distinct=True,
+        ),
+    )
+    return render(
+        request,
+        "home.html",
+        {
+            "libraries": libraries,
+            "crowd_scale": range(1, 11),
+        },
+    )
+
+
+@require_POST
+def rate_library_crowd(request, pk):
+    """Record a 1–10 crowd rating for a library."""
+    library = get_object_or_404(Library, pk=pk)
+    try:
+        score = int(request.POST.get("score", ""))
+    except (TypeError, ValueError):
+        return HttpResponseBadRequest("Choose a score from 1 to 10.")
+    if not 1 <= score <= 10:
+        return HttpResponseBadRequest("Choose a score from 1 to 10.")
+
+    CrowdRating.objects.create(
+        library=library,
+        user=request.user if request.user.is_authenticated else None,
+        score=score,
+    )
+    messages.success(
+        request,
+        f"Thanks! Recorded {score}/10 crowdedness for {library.name}.",
+    )
+    return redirect("home")
 
 
 def space_list(request):

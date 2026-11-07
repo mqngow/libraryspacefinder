@@ -11,6 +11,44 @@
     .hero .actions { justify-content: center; margin: 0; }
     .hero form { margin: 0; }
     .signed-in { margin: 24px 0 0; color: #6b7280; font-size: 14px; }
+    .crowd-scale {
+        margin-top: 12px;
+    }
+    .crowd-label {
+        display: block;
+        font-size: 13px;
+        color: #6b7280;
+        margin-bottom: 8px;
+    }
+    .crowd-buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+    }
+    .crowd-btn {
+        background: #f4f6f9;
+        color: #232d4b;
+        border: 1px solid #d1d5db;
+        border-radius: 6px;
+        padding: 5px 10px;
+        font-weight: bold;
+        font-size: 13px;
+        cursor: pointer;
+    }
+    .crowd-btn:hover {
+        background: #e57200;
+        color: white;
+        border-color: #e57200;
+    }
+    .avail-pill {
+        background: #dcfce7 !important;
+        color: #14532d !important;
+    }
+    .full-pill {
+        background: #fee2e2 !important;
+        color: #991b1b !important;
+    }
 </style>
 {% endblock %}
 
@@ -38,5 +76,40 @@
     {% if user.is_authenticated %}
         <p class="signed-in">Signed in as {{ user.email|default:user.username }}</p>
     {% endif %}
+</section>
+
+<section class="panel" style="margin-top: 20px;">
+    <h2>Live Library Status &amp; Crowdedness</h2>
+    <p class="lede">See how many reservable study spaces are open right now and how crowded each library is (averaged from student check-ins over the past hour).</p>
+
+    <div class="cards">
+        {% for library in libraries %}
+            <article class="card" style="box-shadow: none; border: 1px solid #e5e7eb;">
+                <h3><a href="{% url 'space_list' %}?q={{ library.name|urlencode }}">{{ library.name }}</a></h3>
+                <p class="location">{{ library.location }}</p>
+                <ul class="meta">
+                    <li class="{% if library.available_spaces %}avail-pill{% else %}full-pill{% endif %}">
+                        {{ library.available_spaces }} of {{ library.total_spaces }} spaces available now
+                    </li>
+                    <li>
+                        {% if library.crowd_avg %}
+                            How crowded: {{ library.crowd_avg|floatformat:1 }} / 10 ({{ library.crowd_count }} report{{ library.crowd_count|pluralize }} this hour)
+                        {% else %}
+                            How crowded: No reports in the past hour
+                        {% endif %}
+                    </li>
+                </ul>
+                <form class="crowd-scale" method="post" action="{% url 'rate_library_crowd' library.pk %}">
+                    {% csrf_token %}
+                    <span class="crowd-label">How crowded is {{ library.name }} right now? (1 = empty, 10 = packed):</span>
+                    <div class="crowd-buttons">
+                        {% for n in crowd_scale %}
+                            <button class="crowd-btn" type="submit" name="score" value="{{ n }}">{{ n }}</button>
+                        {% endfor %}
+                    </div>
+                </form>
+            </article>
+        {% endfor %}
+    </div>
 </section>
 {% endblock %}

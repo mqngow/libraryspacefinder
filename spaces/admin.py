@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import ConditionReply, ConditionReport, Library, Space
+from .models import ConditionReply, ConditionReport, CrowdRating, Library, Space
 
 
 class SpaceInline(admin.TabularInline):
@@ -33,3 +33,10 @@ class ConditionReportAdmin(admin.ModelAdmin):
     list_filter = ("category", "space__library")
     search_fields = ("body", "space__name", "author__username", "author__email")
     inlines = [ConditionReplyInline]
+
+
+
+@admin.register(CrowdRating)
+class CrowdRatingAdmin(admin.ModelAdmin):
+    list_display = ("library", "score", "user", "created_at")
+    list_filter = ("library", "score")
