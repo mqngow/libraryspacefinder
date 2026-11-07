@@ -17,6 +17,7 @@ def _render_profile(request, profile, picture_form=None):
             "profile": profile,
             "picture_form": picture_form or ProfilePictureForm(),
             "uva_verified": is_uva_verified(request.user),
+            "karma_awards": request.user.karma_awards.select_related("library")[:8],
         },
     )
 

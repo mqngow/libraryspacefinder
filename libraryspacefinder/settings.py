@@ -125,6 +125,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "announcements.context_processors.announcements",
+                "accounts.context_processors.karma",
             ],
         },
     },

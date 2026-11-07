@@ -21,6 +21,8 @@
         }
 
         .header {
+            position: relative;
+            z-index: 5;
             background: #232d4b;
             color: white;
             padding: 22px 8%;
@@ -64,6 +66,103 @@
 
         .header nav a:hover {
             color: #e57200;
+        }
+
+        .karma-menu {
+            position: relative;
+        }
+
+        .karma-menu summary {
+            list-style: none;
+            cursor: pointer;
+            background: #e57200;
+            color: white;
+            border-radius: 20px;
+            padding: 6px 12px;
+            font-size: 13px;
+            font-weight: bold;
+        }
+
+        .karma-menu summary::-webkit-details-marker {
+            display: none;
+        }
+
+        .karma-menu summary:hover,
+        .karma-menu[open] summary {
+            background: white;
+            color: #232d4b;
+        }
+
+        .karma-pop {
+            position: absolute;
+            right: 0;
+            top: calc(100% + 10px);
+            width: 280px;
+            max-width: calc(100vw - 32px);
+            background: white;
+            color: #232d4b;
+            border-radius: 12px;
+            padding: 14px 16px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+            font-weight: normal;
+        }
+
+        .karma-pop p {
+            margin: 0 0 8px;
+            color: #4b5563;
+            font-size: 13px;
+        }
+
+        .karma-pop strong {
+            color: #232d4b;
+        }
+
+        .header nav .karma-pop a {
+            color: #232d4b;
+            font-size: 13px;
+        }
+
+        .karma-pop .leaderboard {
+            list-style: none;
+            margin: 0 0 10px;
+            padding: 0;
+        }
+
+        .karma-pop .leaderboard li {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 0;
+            border-bottom: 1px solid #e5e7eb;
+            font-size: 13px;
+        }
+
+        .karma-pop .lb-name {
+            display: block;
+            font-weight: bold;
+            overflow-wrap: break-word;
+        }
+
+        .karma-pop .lb-badge {
+            display: inline-block;
+            margin-top: 2px;
+            background: #f4f6f9;
+            border-radius: 20px;
+            padding: 2px 8px;
+            font-size: 11px;
+            font-weight: bold;
+        }
+
+        .karma-pop .lb-points {
+            font-weight: bold;
+            color: #e57200;
+            white-space: nowrap;
+        }
+
+        .karma-pop .lb-empty {
+            color: #4b5563;
+            border-bottom: 0;
         }
 
         .container {
@@ -395,6 +494,47 @@
                 {% else %}
                     <a href="{% url 'account_login' %}">Log in</a>
                 {% endif %}
+                <details class="karma-menu">
+                    <summary>
+                        {% if karma %}
+                            {{ karma.badge }} · {{ karma.points }} karma
+                        {% else %}
+                            Karma
+                        {% endif %}
+                    </summary>
+                    <div class="karma-pop">
+                        {% if karma %}
+                            <p><strong>{{ karma.points }} karma</strong> · {{ karma.badge }}</p>
+                            <p>
+                                {% if karma.next_badge %}
+                                    {{ karma.points_to_next }} more to reach {{ karma.next_badge }}.
+                                {% else %}
+                                    You hold the top status badge.
+                                {% endif %}
+                            </p>
+                        {% else %}
+                            <p>Log in to start earning karma for confirmed crowd reports.</p>
+                        {% endif %}
+                        <p>A matching crowd report within 1 point, same library and hour, earns 10 karma.</p>
+                        <p><strong>Top contributors</strong></p>
+                        <ol class="leaderboard">
+                            {% for row in leaderboard %}
+                                <li>
+                                    <span>
+                                        <span class="lb-name">{{ row.name }}</span>
+                                        <span class="lb-badge">{{ row.badge }}</span>
+                                    </span>
+                                    <span class="lb-points">{{ row.points }} karma</span>
+                                </li>
+                            {% empty %}
+                                <li class="lb-empty">No verified reports yet.</li>
+                            {% endfor %}
+                        </ol>
+                        {% if karma %}
+                            <a href="{% url 'profile' %}">Rewards on your profile</a>
+                        {% endif %}
+                    </div>
+                </details>
                 {% if user.is_staff %}
                     <a href="{% url 'space_manage' %}">Manage Spaces</a>
                 {% endif %}

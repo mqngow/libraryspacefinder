@@ -130,12 +130,58 @@
         .role-badge {
             display: inline-block;
             margin-top: 12px;
+            margin-right: 6px;
             padding: 6px 13px;
             background: #e57200;
             color: white;
             border-radius: 20px;
             font-size: 13px;
             font-weight: bold;
+        }
+
+        .karma-inline {
+            margin: 14px 0 0;
+            color: #dce2ee;
+            font-size: 15px;
+        }
+
+        .karma-inline .karma-value {
+            color: #e57200;
+            font-size: 28px;
+            font-weight: bold;
+        }
+
+        .karma-rule {
+            margin: 0 0 14px;
+            color: #4b5563;
+        }
+
+        .awards {
+            list-style: none;
+            margin: 0 0 28px;
+            padding: 0;
+        }
+
+        .awards li {
+            padding: 12px 0;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        .award-points {
+            color: #e57200;
+            font-weight: bold;
+        }
+
+        .award-detail {
+            display: block;
+            margin-top: 4px;
+        }
+
+        .award-time {
+            display: block;
+            margin-top: 4px;
+            color: #6b7280;
+            font-size: 13px;
         }
 
         .profile-body {
@@ -253,6 +299,10 @@
                     {% if uva_verified %}
                         <span class="role-badge">UVA verified</span>
                     {% endif %}
+                    {% if karma %}
+                        <span class="role-badge">{{ karma.badge }}</span>
+                        <p class="karma-inline"><span class="karma-value">{{ karma.points }}</span> karma</p>
+                    {% endif %}
                 </div>
             </div>
 
@@ -261,6 +311,30 @@
                     {% for message in messages %}
                         <div class="message message-{{ message.tags }}">{{ message }}</div>
                     {% endfor %}
+                {% endif %}
+
+                <h3 class="section-title">Karma rewards</h3>
+                <p class="karma-rule">A crowd report is verified when another signed-in student reports a score within 1 point for the same library during the same hour. You both earn 10 karma, once per library each hour.</p>
+                <p class="karma-rule">Status badges: Contributor at 10, Scout at 30, Guide at 60, Legend at 100.</p>
+                {% if karma %}
+                    {% if karma.next_badge %}
+                        <p class="karma-rule">{{ karma.points_to_next }} more to reach {{ karma.next_badge }}.</p>
+                    {% else %}
+                        <p class="karma-rule">You hold the top status badge.</p>
+                    {% endif %}
+                {% endif %}
+                {% if karma_awards %}
+                    <ul class="awards">
+                        {% for award in karma_awards %}
+                            <li>
+                                <span class="award-points">+{{ award.points }} karma</span>
+                                <span class="award-detail">{{ award.get_reason_display }} · {{ award.library.name }}</span>
+                                <span class="award-time">{{ award.created_at|date:"M j, Y, g:i a" }}</span>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="karma-rule">No karma yet. Report a crowd level on the <a href="{% url 'home' %}">home page</a> to start.</p>
                 {% endif %}
 
                 <h3 class="section-title">Profile Picture</h3>

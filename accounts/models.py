@@ -42,3 +42,37 @@ class Profile(models.Model):
         if self.picture:
             self.picture.delete(save=False)
         return super().delete(*args, **kwargs)
+
+
+class KarmaAward(models.Model):
+    """Points granted when a signed-in crowd report is confirmed."""
+
+    class Reason(models.TextChoices):
+        VERIFIED_CROWD_REPORT = "verified_crowd_report", "Verified crowd report"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="karma_awards",
+    )
+    library = models.ForeignKey(
+        "spaces.Library",
+        on_delete=models.CASCADE,
+        related_name="karma_awards",
+    )
+    rating = models.OneToOneField(
+        "spaces.CrowdRating",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="karma_award",
+    )
+    points = models.PositiveIntegerField()
+    reason = models.CharField(max_length=32, choices=Reason.choices)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self):
+        return f"{self.points} karma for {self.user}"

@@ -3,12 +3,15 @@ import sys
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.db.models import Avg, Count, Q
 from django.http import HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
+
+from accounts.karma import POINTS_FOR_VERIFIED_REPORT, record_crowd_report, summary
 
 from .forms import ConditionReplyForm, ConditionReportForm, SpaceForm
 from .models import ConditionReport, CrowdRating, Library, Space
@@ -99,15 +102,45 @@ def rate_library_crowd(request, pk):
     if not 1 <= score <= 10:
         return HttpResponseBadRequest("Choose a score from 1 to 10.")
 
-    CrowdRating.objects.create(
-        library=library,
-        user=request.user if request.user.is_authenticated else None,
-        score=score,
-    )
-    messages.success(
-        request,
-        f"Thanks! Recorded {score}/10 crowdedness for {library.name}.",
-    )
+    with transaction.atomic():
+        rating = CrowdRating.objects.create(
+            library=library,
+            user=request.user if request.user.is_authenticated else None,
+            score=score,
+        )
+        result = record_crowd_report(rating) if rating.user_id else None
+
+    if result is None:
+        messages.success(
+            request,
+            f"Thanks! Recorded {score}/10 crowdedness for {library.name}.",
+        )
+    else:
+        info = summary(request.user)
+        if result.earned:
+            messages.success(
+                request,
+                f"Thanks! Recorded {score}/10 for {library.name}. "
+                "Another student confirmed a similar crowd level, so this "
+                "update is verified. "
+                f"You earned {result.earned} karma. "
+                f"Status: {info['badge']} ({info['points']} total).",
+            )
+        elif result.already_awarded:
+            messages.success(
+                request,
+                f"Thanks! Recorded {score}/10 for {library.name}. "
+                "You already earned karma for a verified crowd report at this "
+                "library in the past hour. "
+                f"Status: {info['badge']} ({info['points']} karma).",
+            )
+        else:
+            messages.success(
+                request,
+                f"Thanks! Recorded {score}/10 for {library.name}. "
+                f"You'll earn {POINTS_FOR_VERIFIED_REPORT} karma when another "
+                "signed-in student confirms a similar level within the hour.",
+            )
     return redirect("home")
 
 
