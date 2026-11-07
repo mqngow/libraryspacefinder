@@ -27,6 +27,11 @@ class Space(models.Model):
         MAINTENANCE = "maintenance", "Maintenance"
         PRIVATE_EVENT = "private_event", "Private event"
 
+    class AvailabilityStatus(models.TextChoices):
+        AVAILABLE = "available", "Available now"
+        OCCUPIED = "occupied", "Currently reserved"
+        UNKNOWN = "unknown", "Check reservation page"
+
     library = models.ForeignKey(
         Library,
         on_delete=models.CASCADE,
@@ -42,6 +47,31 @@ class Space(models.Model):
         "Reason for closure",
         max_length=32,
         choices=ClosureReason.choices,
+        blank=True,
+    )
+    libcal_eid = models.PositiveIntegerField(
+        "LibCal space ID",
+        null=True,
+        blank=True,
+    )
+    libcal_lid = models.PositiveIntegerField(
+        "LibCal location ID",
+        null=True,
+        blank=True,
+    )
+    reservation_url = models.URLField(
+        "Reservation URL",
+        blank=True,
+    )
+    availability_status = models.CharField(
+        "Live availability",
+        max_length=32,
+        choices=AvailabilityStatus.choices,
+        default=AvailabilityStatus.UNKNOWN,
+    )
+    availability_updated_at = models.DateTimeField(
+        "Availability last updated",
+        null=True,
         blank=True,
     )
 
