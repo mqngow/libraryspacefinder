@@ -1,0 +1,129 @@
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+
+from messaging.models import Conversation, DirectMessage
+
+User = get_user_model()
+
+
+class DirectMessagingTests(TestCase):
+    """Any user (including admins) can send private messages and add members to conversations."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.student = User.objects.create_user(
+            username="riley", email="riley@virginia.edu", first_name="Riley"
+        )
+        cls.partner = User.objects.create_user(
+            username="jordan", email="jordan@virginia.edu", first_name="Jordan"
+        )
+        cls.outsider = User.objects.create_user(
+            username="sam", email="sam@virginia.edu", first_name="Sam"
+        )
+        cls.admin = User.objects.create_user(
+            username="morgan",
+            email="morgan@virginia.edu",
+            first_name="Morgan",
+            is_staff=True,
+        )
+
+    def test_anonymous_visitor_cannot_access_messages(self):
+        response = self.client.get(reverse("inbox"))
+        self.assertEqual(response.status_code, 302)
+
+    def test_start_conversation_and_send_messages(self):
+        self.client.force_login(self.student)
+        response = self.client.post(
+            reverse("conversation_start"),
+            {
+                "recipient": "jordan",
+                "title": "CS 3240 Study Session",
+                "body": "Want to meet at Clemons at 4pm?",
+            },
+        )
+        conv = Conversation.objects.get()
+        self.assertRedirects(response, reverse("conversation_detail", args=[conv.pk]))
+        self.assertEqual(conv.title, "CS 3240 Study Session")
+        self.assertCountEqual(conv.members.all(), [self.student, self.partner])
+
+        self.client.force_login(self.partner)
+        reply = self.client.post(
+            reverse("conversation_send", args=[conv.pk]),
+            {"body": "Sounds good, see you on Floor 2!"},
+        )
+        self.assertRedirects(reply, reverse("conversation_detail", args=[conv.pk]))
+        self.assertEqual(conv.messages.count(), 2)
+
+        page = self.client.get(reverse("conversation_detail", args=[conv.pk]))
+        self.assertContains(page, "Want to meet at Clemons at 4pm?")
+        self.assertContains(page, "Sounds good, see you on Floor 2!")
+
+    def test_non_members_cannot_view_or_post_in_conversation(self):
+        conv = Conversation.objects.create(title="Private Chat")
+        conv.members.add(self.student, self.partner)
+        DirectMessage.objects.create(
+            conversation=conv, sender=self.student, body="Secret message."
+        )
+
+        self.client.force_login(self.outsider)
+        inbox = self.client.get(reverse("inbox"))
+        self.assertNotContains(inbox, "Private Chat")
+
+        detail = self.client.get(reverse("conversation_detail", args=[conv.pk]))
+        self.assertEqual(detail.status_code, 403)
+
+        send = self.client.post(
+            reverse("conversation_send", args=[conv.pk]),
+            {"body": "Trying to snoop."},
+        )
+        self.assertEqual(send.status_code, 403)
+        self.assertEqual(conv.messages.count(), 1)
+
+        add = self.client.post(
+            reverse("conversation_add_member", args=[conv.pk]),
+            {"member": "sam"},
+        )
+        self.assertEqual(add.status_code, 403)
+        self.assertFalse(conv.is_member(self.outsider))
+
+    def test_admin_can_privately_message_participant(self):
+        self.client.force_login(self.admin)
+        self.client.post(
+            reverse("conversation_start"),
+            {
+                "recipient": "riley@virginia.edu",
+                "title": "Report follow-up",
+                "body": "Could you share more details about the issue?",
+            },
+        )
+        conv = Conversation.objects.get()
+        self.assertCountEqual(conv.members.all(), [self.admin, self.student])
+
+        self.client.force_login(self.outsider)
+        self.assertEqual(
+            self.client.get(reverse("conversation_detail", args=[conv.pk])).status_code,
+            403,
+        )
+
+        self.client.force_login(self.student)
+        page = self.client.get(reverse("conversation_detail", args=[conv.pk]))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "Could you share more details about the issue?")
+
+    def test_member_can_add_new_member_to_existing_conversation(self):
+        conv = Conversation.objects.create(title="Group Study")
+        conv.members.add(self.student, self.partner)
+
+        self.client.force_login(self.student)
+        response = self.client.post(
+            reverse("conversation_add_member", args=[conv.pk]),
+            {"member": "sam"},
+        )
+        self.assertRedirects(response, reverse("conversation_detail", args=[conv.pk]))
+        self.assertTrue(conv.is_member(self.outsider))
+
+        self.client.force_login(self.outsider)
+        page = self.client.get(reverse("conversation_detail", args=[conv.pk]))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "Group Study")

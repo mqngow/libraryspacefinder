@@ -79,6 +79,7 @@ INSTALLED_APPS = [
     "accounts",
     "spaces",
     "announcements",
+    "messaging",
 ]
 
 

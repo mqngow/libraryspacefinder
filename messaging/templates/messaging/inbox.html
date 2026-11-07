@@ -1,0 +1,42 @@
+{% extends "spaces/base.html" %}
+
+{% block title %}Messages{% endblock %}
+
+{% block content %}
+    <section class="panel">
+        <h2>Direct Messages</h2>
+        <p class="lede">Start a private conversation or group study chat. Only conversation members can view these messages.</p>
+
+        <form method="post" action="{% url 'conversation_start' %}">
+            {% csrf_token %}
+            <div class="field">
+                <label for="{{ start_form.recipient.id_for_label }}">{{ start_form.recipient.label }}</label>
+                {{ start_form.recipient }}
+                {{ start_form.recipient.errors }}
+            </div>
+            <div class="field">
+                <label for="{{ start_form.title.id_for_label }}">{{ start_form.title.label }}</label>
+                {{ start_form.title }}
+                {{ start_form.title.errors }}
+            </div>
+            <div class="field">
+                <label for="{{ start_form.body.id_for_label }}">{{ start_form.body.label }}</label>
+                {{ start_form.body }}
+                {{ start_form.body.errors }}
+            </div>
+            <button class="button" type="submit">Start conversation</button>
+        </form>
+    </section>
+
+    <section class="panel" style="margin-top: 16px;">
+        <h2>Your conversations</h2>
+        {% for conv in conversations %}
+            <article class="thread">
+                <h3><a href="{% url 'conversation_detail' conv.pk %}">{{ conv.display_label }}</a></h3>
+                <p class="thread-meta">Updated {{ conv.updated_at|date:"M j, Y, g:i a" }}</p>
+            </article>
+        {% empty %}
+            <p class="note">No conversations yet.</p>
+        {% endfor %}
+    </section>
+{% endblock %}
