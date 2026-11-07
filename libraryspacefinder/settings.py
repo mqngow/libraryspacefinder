@@ -44,6 +44,17 @@ ALLOWED_HOSTS = [
 # Trust its X-Forwarded-Proto header.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
+# With DEBUG off, redirect http to https and keep cookies https-only.
+# DJANGO_ALLOW_HTTP=1 lets CI boot these settings on plain http://127.0.0.1.
+HTTPS_ONLY = not DEBUG and os.environ.get("DJANGO_ALLOW_HTTP") != "1"
+SECURE_SSL_REDIRECT = HTTPS_ONLY
+SESSION_COOKIE_SECURE = HTTPS_ONLY
+CSRF_COOKIE_SECURE = HTTPS_ONLY
+
+# HSTS is left off on purpose: browsers cache it and it is hard to undo,
+# so `check --deploy` should not ask for it.
+SILENCED_SYSTEM_CHECKS = ["security.W004"]
+
 
 # --------------------------------------------------
 # APPLICATIONS
@@ -67,6 +78,7 @@ INSTALLED_APPS = [
 
     "accounts",
     "spaces",
+    "announcements",
 ]
 
 
@@ -111,6 +123,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "announcements.context_processors.announcements",
             ],
         },
     },
@@ -211,16 +224,15 @@ if os.environ.get("DYNO") and not USE_S3:
     )
 
 
-
-# Detect GitHub Actions environment
-IS_CI = os.environ.get("CI", "").lower() == "true"
-
-# Configure Django's storage backends
+# Configure Django's storage backends.
+# With DEBUG off (Heroku and the CI deploy check), WhiteNoise serves the
+# hashed files that collectstatic writes. Local runs and the test suite use
+# plain storage, so they work without running collectstatic first.
 STORAGES = {
     "staticfiles": {
         "BACKEND": (
             "django.contrib.staticfiles.storage.StaticFilesStorage"
-            if IS_CI
+            if DEBUG
             else "whitenoise.storage.CompressedManifestStaticFilesStorage"
         ),
     },

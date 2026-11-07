@@ -332,6 +332,36 @@
             margin-top: 10px;
         }
 
+        .announcement {
+            background: white;
+            border: 1px solid #fed7aa;
+            border-left: 5px solid #e57200;
+            border-radius: 10px;
+            padding: 14px 18px;
+            margin: 0 0 16px;
+        }
+
+        .announcement h2 {
+            margin: 0 0 6px;
+            font-size: 16px;
+        }
+
+        .announcement p {
+            margin: 0;
+            color: #4b5563;
+            overflow-wrap: anywhere;
+        }
+
+        .verified {
+            display: inline-block;
+            background: #e7f5ee;
+            color: #14532d;
+            border-radius: 20px;
+            padding: 1px 8px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
         @media (max-width: 600px) {
             .container {
                 margin: 25px auto;
@@ -369,6 +399,12 @@
         </div>
     </header>
     <main class="container {% block main_class %}{% endblock %}">
+        {% for announcement in announcements %}
+            <section class="announcement" aria-label="Announcement">
+                <h2>{{ announcement.title }}</h2>
+                <p>{{ announcement.body|linebreaksbr }}</p>
+            </section>
+        {% endfor %}
         {% if messages %}
             <ul class="flash">
                 {% for message in messages %}

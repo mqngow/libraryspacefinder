@@ -117,6 +117,12 @@ def check_static_files(site):
     expect(status == 200, f"returned HTTP {status}")
 
 
+def check_debug_off(site):
+    status, _, body = site.request("/smoke-test-missing-page/")
+    expect(status == 404, f"returned HTTP {status}")
+    expect("Using the URLconf" not in body, "DEBUG is on: 404 page shows the URL list")
+
+
 def check_spaces(site):
     status, _, body = site.request("/spaces/")
     expect(status == 200, f"returned HTTP {status}")
@@ -131,6 +137,7 @@ CHECKS = [
     ("Google login redirects to Google", check_google_login),
     ("admin login page loads", check_admin_login),
     ("static files are served", check_static_files),
+    ("debug pages are off", check_debug_off),
     ("library spaces are listed", check_spaces),
 ]
 

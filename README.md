@@ -12,6 +12,8 @@ libraryspacefinder/   Django project package
   urls.py             URL routes
   wsgi.py, asgi.py    server entry points
 accounts/             profile page, plus the tests for login, logout, profile and roles
+spaces/               library spaces, closures and condition-report threads
+announcements/        announcements administrators post for every visitor
 templates/            project-wide templates (home page)
 scripts/              smoke_test.py, run against a running site
 manage.py             Django management commands
@@ -76,7 +78,7 @@ Library Space Finder uses **Amazon S3** to store uploaded images and documents p
 - **Local development:** Files stored locally.
 - **Heroku production:** Uploaded files stored in S3 under `media/`.
 - **Static files:** WhiteNoise continues serving CSS and JavaScript.
-- **GitHub Actions:** Uses simplified static storage during CI tests.
+- **Static storage:** With `DEBUG` off (Heroku and the CI deploy check), WhiteNoise serves the hashed files from `collectstatic`. Local runs and the test suite use plain storage, so they need no `collectstatic`.
 
 ### Testing
 
@@ -96,7 +98,11 @@ The CI configuration was also updated, and all 60 Django tests passed locally. G
 python manage.py test
 ```
 
-The suite lives in `accounts/tests/` and covers Google login and logout, the profile page, role display and admin permissions. It needs no Google credentials: the sign-in tests run the real login flow and fake only Google's token response.
+The suite lives in `accounts/tests/`, `spaces/tests/` and `announcements/tests/` and covers Google login and logout, the profile page, role display, admin permissions, spaces and condition reports, and announcements. It needs no Google credentials: the sign-in tests run the real login flow and fake only Google's token response.
+
+## Announcements
+
+Administrators post announcements from `/admin/` under Announcements. Published ones appear at the top of the home page, the login page and the spaces pages, for signed-in and logged-out visitors alike. Untick Published to take one down.
 
 ## Deployment
 
@@ -108,10 +114,10 @@ After a deploy, smoke test the live site:
 python scripts/smoke_test.py https://uva-library-space-finder-a15-2607b44d349b.herokuapp.com
 ```
 
-It checks that the home, login and admin pages load, the profile requires login, static files are served, and the Google login redirect carries the configured client ID and an https callback URL.
+It checks that the home, login and admin pages load, the profile requires login, static files are served, debug pages are off, and the Google login redirect carries the configured client ID and an https callback URL.
 
 ## CI
 
-GitHub Actions runs two jobs on every push to `main` and every pull request. `test` installs the requirements, runs Django's system checks, fails if a model change is missing its migration, and runs the test suite against Postgres to match Heroku. `deploy-check` repeats what a Heroku deploy does under production settings (`check --deploy`, `collectstatic`, the release migration, then gunicorn) and runs the smoke test against the booted app. Before pushing, run `python manage.py makemigrations` and commit the generated migration files along with the model change.
+GitHub Actions runs two jobs on every push to `main` and every pull request. `test` installs the requirements, runs Django's system checks, fails if a model change is missing its migration, and runs the test suite against Postgres to match Heroku. `deploy-check` repeats what a Heroku deploy does under production settings (`check --deploy`, which fails on any warning, `collectstatic`, the release migration, then gunicorn) and runs the smoke test against the booted app. With `DEBUG` off the app redirects http to https and sends cookies over https only; the gunicorn step sets `DJANGO_ALLOW_HTTP=1` so the smoke test can reach it over plain http. Before pushing, run `python manage.py makemigrations` and commit the generated migration files along with the model change.
 
 A second workflow, Live smoke test, runs the same smoke test against the live site each time Heroku reports a successful deploy. It can also be started by hand from the Actions tab.
