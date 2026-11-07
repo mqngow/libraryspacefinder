@@ -16,10 +16,17 @@
             <li>Capacity {{ space.capacity }}</li>
             {% if space.is_closed %}
                 <li>Closed – {{ space.get_closure_reason_display }}</li>
+            {% elif space.libcal_eid %}
+                <li>{{ space.availability_label }}</li>
             {% endif %}
         </ul>
         {% if space.description %}
             <p class="description">{{ space.description }}</p>
+        {% endif %}
+        {% if space.reservation_url and not space.is_closed %}
+            <div class="actions">
+                <a class="button" href="{{ space.reservation_url }}" target="_blank" rel="noopener">Reserve on UVA LibCal</a>
+            </div>
         {% endif %}
     </article>
 

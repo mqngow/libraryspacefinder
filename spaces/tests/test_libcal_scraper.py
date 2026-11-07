@@ -1,0 +1,153 @@
+from datetime import datetime, timedelta
+from unittest import mock
+
+from django.core.management import call_command
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from spaces.models import Space
+from spaces.scraper import (
+    LIBCAL_TIMEZONE,
+    compute_space_status,
+    refresh_if_stale,
+    refresh_libcal_availability,
+)
+
+
+class LibCalAvailabilityScraperTests(TestCase):
+    """Spaces linked to UVA LibCal update their availability via scraper or manual trigger."""
+
+    def setUp(self):
+        self.space = Space.objects.filter(name="318 C").first()
+        self.now = datetime(2026, 11, 7, 14, 15, 0, tzinfo=LIBCAL_TIMEZONE)
+
+    def test_seeded_spaces_have_reservation_urls_and_libcal_ids(self):
+        self.assertIsNotNone(self.space)
+        self.assertEqual(self.space.libcal_eid, 168175)
+        self.assertEqual(self.space.libcal_lid, 1076)
+        self.assertEqual(
+            self.space.reservation_url, "https://cal.lib.virginia.edu/space/168175"
+        )
+
+        response = self.client.get(reverse("space_list"), {"q": "318 C"})
+        self.assertContains(response, "https://cal.lib.virginia.edu/space/168175")
+        self.assertContains(response, "Reserve on UVA LibCal")
+
+    def test_compute_space_status_distinguishes_available_and_occupied(self):
+        slots = [
+            {
+                "itemId": 168175,
+                "start": "2026-11-07 14:00:00",
+                "end": "2026-11-07 14:30:00",
+                "className": "s-lc-eq-checkout",
+            },
+            {
+                "itemId": 168177,
+                "start": "2026-11-07 14:00:00",
+                "end": "2026-11-07 14:30:00",
+            },
+        ]
+        self.assertEqual(
+            compute_space_status(slots, 168175, now=self.now),
+            Space.AvailabilityStatus.OCCUPIED,
+        )
+        self.assertEqual(
+            compute_space_status(slots, 168177, now=self.now),
+            Space.AvailabilityStatus.AVAILABLE,
+        )
+
+    @mock.patch("spaces.scraper.fetch_location_slots")
+    def test_refresh_libcal_availability_updates_database(self, mock_fetch):
+        mock_fetch.return_value = [
+            {
+                "itemId": self.space.libcal_eid,
+                "start": "2026-11-07 18:00:00",
+                "end": "2026-11-07 18:30:00",
+            }
+        ]
+        updated = refresh_libcal_availability(now=self.now)
+        self.assertGreater(updated, 0)
+        self.space.refresh_from_db()
+        self.assertEqual(
+            self.space.availability_status, Space.AvailabilityStatus.AVAILABLE
+        )
+        self.assertEqual(self.space.earliest_available_time, "6:00 PM")
+        self.assertEqual(
+            self.space.availability_label, "Available today (earliest: 6:00 PM)"
+        )
+        self.assertEqual(self.space.availability_updated_at, self.now)
+
+    @mock.patch("spaces.scraper.fetch_location_slots")
+    def test_refresh_if_stale_respects_15_minute_interval(self, mock_fetch):
+        mock_fetch.return_value = []
+        refresh_if_stale(now=self.now)
+        self.assertTrue(mock_fetch.called)
+
+        mock_fetch.reset_mock()
+        # 5 minutes later: not stale, should not scrape again
+        refresh_if_stale(now=self.now + timedelta(minutes=5))
+        self.assertFalse(mock_fetch.called)
+
+        # 16 minutes later: stale, should scrape again
+        refresh_if_stale(now=self.now + timedelta(minutes=16))
+        self.assertTrue(mock_fetch.called)
+
+    @mock.patch("spaces.scraper.fetch_location_slots")
+    def test_manual_trigger_and_management_command(self, mock_fetch):
+        mock_fetch.return_value = []
+        response = self.client.post(reverse("refresh_availability"), follow=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Updated live availability from UVA LibCal")
+
+        mock_fetch.reset_mock()
+        call_command("scrape_availability")
+        self.assertTrue(mock_fetch.called)
+
+
+    @mock.patch("spaces.scraper.fetch_location_slots")
+    def test_date_and_time_filter_returns_only_available_spaces(self, mock_fetch):
+        # 318 C (168175) is occupied at 14:00, 318 D (168177) is available at 14:00
+        mock_fetch.return_value = [
+            {
+                "itemId": 168175,
+                "start": "2026-11-09 14:00:00",
+                "end": "2026-11-09 14:30:00",
+                "className": "s-lc-eq-checkout",
+            },
+            {
+                "itemId": 168177,
+                "start": "2026-11-09 14:00:00",
+                "end": "2026-11-09 14:30:00",
+            },
+        ]
+
+        by_date_and_time = self.client.get(
+            reverse("space_list"),
+            {"date": "2026-11-09", "time": "14:00"},
+        )
+        self.assertContains(by_date_and_time, "318 D")
+        self.assertNotContains(by_date_and_time, "318 C")
+        self.assertContains(by_date_and_time, "Available on 2026-11-09 at 14:00")
+
+        by_date_only = self.client.get(
+            reverse("space_list"),
+            {"date": "2026-11-09"},
+        )
+        self.assertContains(by_date_only, "318 D")
+        self.assertNotContains(by_date_only, "318 C")
+        self.assertContains(by_date_only, "Available on 2026-11-09")
+
+    def test_available_only_toggle_filters_to_available_spaces(self):
+        Space.objects.update(
+            availability_status=Space.AvailabilityStatus.OCCUPIED
+        )
+        self.space.availability_status = Space.AvailabilityStatus.AVAILABLE
+        self.space.earliest_available_time = "Now"
+        self.space.save(
+            update_fields=["availability_status", "earliest_available_time"]
+        )
+
+        response = self.client.get(reverse("space_list"), {"available": "1"})
+        self.assertContains(response, "318 C")
+        self.assertNotContains(response, "318 D")

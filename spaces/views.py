@@ -1,13 +1,22 @@
+from datetime import datetime, timedelta
+import sys
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db.models import Count, Q
+from django.db.models import Avg, Count, Q
 from django.http import HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .forms import ConditionReplyForm, ConditionReportForm, SpaceForm
-from .models import ConditionReport, Space
+from .models import ConditionReport, CrowdRating, Library, Space
+from .scraper import (
+    get_available_eids_for_datetime,
+    refresh_if_stale,
+    refresh_libcal_availability,
+)
 
 
 def library_manager_required(view):
@@ -22,9 +31,94 @@ def library_manager_required(view):
     return wrapper
 
 
+def _earliest_time_sort_key(label):
+    if label == "Now":
+        return (0, 0)
+    try:
+        dt = datetime.strptime(label, "%I:%M %p")
+        return (1, dt.hour * 60 + dt.minute)
+    except ValueError:
+        return (2, 0)
+
+
+def home(request):
+    """Home page showing per-library available space counts for today and 1-hour average crowd ratings."""
+    if "test" not in sys.argv:
+        refresh_if_stale()
+    cutoff = timezone.now() - timedelta(hours=1)
+    libraries = list(
+        Library.objects.prefetch_related("spaces").annotate(
+            total_spaces=Count("spaces", distinct=True),
+            available_spaces=Count(
+                "spaces",
+                filter=Q(
+                    spaces__is_closed=False,
+                    spaces__availability_status=Space.AvailabilityStatus.AVAILABLE,
+                ),
+                distinct=True,
+            ),
+            crowd_avg=Avg(
+                "crowd_ratings__score",
+                filter=Q(crowd_ratings__created_at__gte=cutoff),
+            ),
+            crowd_count=Count(
+                "crowd_ratings",
+                filter=Q(crowd_ratings__created_at__gte=cutoff),
+                distinct=True,
+            ),
+        )
+    )
+    for lib in libraries:
+        times = [
+            s.earliest_available_time
+            for s in lib.spaces.all()
+            if not s.is_closed
+            and s.availability_status == Space.AvailabilityStatus.AVAILABLE
+            and s.earliest_available_time
+        ]
+        lib.earliest_time = min(times, key=_earliest_time_sort_key) if times else ""
+
+    return render(
+        request,
+        "home.html",
+        {
+            "libraries": libraries,
+            "crowd_scale": range(1, 11),
+        },
+    )
+
+
+@require_POST
+def rate_library_crowd(request, pk):
+    """Record a 1–10 crowd rating for a library."""
+    library = get_object_or_404(Library, pk=pk)
+    try:
+        score = int(request.POST.get("score", ""))
+    except (TypeError, ValueError):
+        return HttpResponseBadRequest("Choose a score from 1 to 10.")
+    if not 1 <= score <= 10:
+        return HttpResponseBadRequest("Choose a score from 1 to 10.")
+
+    CrowdRating.objects.create(
+        library=library,
+        user=request.user if request.user.is_authenticated else None,
+        score=score,
+    )
+    messages.success(
+        request,
+        f"Thanks! Recorded {score}/10 crowdedness for {library.name}.",
+    )
+    return redirect("home")
+
+
 def space_list(request):
+    if "test" not in sys.argv or request.GET.get("auto_refresh") == "1":
+        refresh_if_stale()
     query = request.GET.get("q", "").strip()
     space_type = request.GET.get("type", "").strip()
+    available_only = request.GET.get("available") in ("1", "on", "true")
+    date_filter = request.GET.get("date", "").strip()
+    time_filter = request.GET.get("time", "").strip()
     spaces = Space.objects.select_related("library").annotate(
         condition_report_count=Count("condition_reports")
     )
@@ -43,6 +137,26 @@ def space_list(request):
     else:
         space_type = ""
 
+    if available_only:
+        spaces = spaces.filter(
+            is_closed=False,
+            availability_status=Space.AvailabilityStatus.AVAILABLE,
+        )
+
+    if date_filter:
+        available_eids = get_available_eids_for_datetime(
+            list(spaces), date_filter, time_filter
+        )
+        if available_eids is not None:
+            spaces = spaces.filter(
+                is_closed=False, libcal_eid__in=available_eids
+            )
+        else:
+            date_filter = ""
+            time_filter = ""
+    else:
+        time_filter = ""
+
     return render(
         request,
         "spaces/space_list.html",
@@ -51,8 +165,22 @@ def space_list(request):
             "query": query,
             "space_type": space_type,
             "space_types": Space.SpaceType.choices,
+            "available_only": available_only,
+            "date_filter": date_filter,
+            "time_filter": time_filter,
         },
     )
+
+
+@require_POST
+def refresh_availability(request):
+    """Manually trigger the UVA LibCal availability scraper."""
+    updated = refresh_libcal_availability()
+    messages.success(
+        request,
+        f"Updated live availability from UVA LibCal for {updated} space(s).",
+    )
+    return redirect("space_list")
 
 
 @library_manager_required

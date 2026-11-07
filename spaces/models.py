@@ -1,5 +1,5 @@
 from django.conf import settings
-from django.core.validators import MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 from accounts.models import is_uva_verified
@@ -27,6 +27,11 @@ class Space(models.Model):
         MAINTENANCE = "maintenance", "Maintenance"
         PRIVATE_EVENT = "private_event", "Private event"
 
+    class AvailabilityStatus(models.TextChoices):
+        AVAILABLE = "available", "Available today"
+        OCCUPIED = "occupied", "No available bookings for today"
+        UNKNOWN = "unknown", "Not checked yet"
+
     library = models.ForeignKey(
         Library,
         on_delete=models.CASCADE,
@@ -44,12 +49,52 @@ class Space(models.Model):
         choices=ClosureReason.choices,
         blank=True,
     )
+    libcal_eid = models.PositiveIntegerField(
+        "LibCal space ID",
+        null=True,
+        blank=True,
+    )
+    libcal_lid = models.PositiveIntegerField(
+        "LibCal location ID",
+        null=True,
+        blank=True,
+    )
+    reservation_url = models.URLField(
+        "Reservation URL",
+        blank=True,
+    )
+    availability_status = models.CharField(
+        "Live availability",
+        max_length=32,
+        choices=AvailabilityStatus.choices,
+        default=AvailabilityStatus.UNKNOWN,
+    )
+    earliest_available_time = models.CharField(
+        "Earliest reservation time today",
+        max_length=32,
+        blank=True,
+    )
+    availability_updated_at = models.DateTimeField(
+        "Availability last updated",
+        null=True,
+        blank=True,
+    )
 
     class Meta:
         ordering = ["library__name", "name"]
 
     def __str__(self):
         return self.name
+
+    @property
+    def availability_label(self):
+        if self.availability_status == self.AvailabilityStatus.AVAILABLE:
+            if self.earliest_available_time:
+                return f"Available today (earliest: {self.earliest_available_time})"
+            return "Available today"
+        if self.availability_status == self.AvailabilityStatus.OCCUPIED:
+            return "No available bookings for today"
+        return "Not checked yet"
 
 
 def display_name(user):
@@ -136,3 +181,32 @@ class ConditionReply(models.Model):
     @property
     def author_verified(self):
         return is_uva_verified(self.author)
+
+
+
+class CrowdRating(models.Model):
+    """A 1–10 crowd rating submitted for a library, averaged over the last hour."""
+
+    library = models.ForeignKey(
+        Library,
+        on_delete=models.CASCADE,
+        related_name="crowd_ratings",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="crowd_ratings",
+    )
+    score = models.PositiveSmallIntegerField(
+        "How crowded (1–10)",
+        validators=[MinValueValidator(1), MaxValueValidator(10)],
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self):
+        return f"{self.library}: {self.score}/10"
