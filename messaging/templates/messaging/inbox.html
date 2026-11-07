@@ -29,14 +29,44 @@
     </section>
 
     <section class="panel" style="margin-top: 16px;">
-        <h2>Your conversations</h2>
+        <h2>Your private conversations</h2>
         {% for conv in conversations %}
             <article class="thread">
                 <h3><a href="{% url 'conversation_detail' conv.pk %}">{{ conv.display_label }}</a></h3>
                 <p class="thread-meta">Updated {{ conv.updated_at|date:"M j, Y, g:i a" }}</p>
             </article>
         {% empty %}
-            <p class="note">No conversations yet.</p>
+            <p class="note">No private conversations yet.</p>
         {% endfor %}
+    </section>
+
+    <section class="panel" style="margin-top: 16px;">
+        <h2>All-User Announcements &amp; Group Discussions</h2>
+        <p class="lede">Communicate with all signed-in users or join an open study group discussion.</p>
+
+        {% for conv in broadcasts %}
+            <article class="thread">
+                <h3><a href="{% url 'conversation_detail' conv.pk %}">{{ conv.title }}</a></h3>
+                <p class="thread-meta">Open to all users · Updated {{ conv.updated_at|date:"M j, Y, g:i a" }}</p>
+            </article>
+        {% empty %}
+            <p class="note">No all-user discussions yet.</p>
+        {% endfor %}
+
+        <h3 class="thread-heading">Start an all-user discussion</h3>
+        <form method="post" action="{% url 'broadcast_start' %}">
+            {% csrf_token %}
+            <div class="field">
+                <label for="{{ broadcast_form.title.id_for_label }}">{{ broadcast_form.title.label }}</label>
+                {{ broadcast_form.title }}
+                {{ broadcast_form.title.errors }}
+            </div>
+            <div class="field">
+                <label for="{{ broadcast_form.body.id_for_label }}">{{ broadcast_form.body.label }}</label>
+                {{ broadcast_form.body }}
+                {{ broadcast_form.body.errors }}
+            </div>
+            <button class="button" type="submit">Post to all users</button>
+        </form>
     </section>
 {% endblock %}

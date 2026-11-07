@@ -7,26 +7,34 @@ from django.views.decorators.http import require_POST
 
 from spaces.models import display_name
 
-from .forms import AddMemberForm, DirectMessageForm, StartConversationForm
+from .forms import (
+    AddMemberForm,
+    BroadcastConversationForm,
+    DirectMessageForm,
+    StartConversationForm,
+)
 from .models import Conversation, DirectMessage
 
 User = get_user_model()
 
 
-def _render_inbox(request, start_form=None):
+def _render_inbox(request, start_form=None, broadcast_form=None):
     conversations = list(
-        request.user.conversations.prefetch_related("members").all()
+        request.user.conversations.filter(is_broadcast=False)
+        .prefetch_related("members")
+        .all()
     )
     for conv in conversations:
         conv.display_label = conv.label_for(request.user)
-    users = User.objects.exclude(pk=request.user.pk).order_by("username")[:50]
+    broadcasts = list(Conversation.objects.filter(is_broadcast=True))
     return render(
         request,
         "messaging/inbox.html",
         {
             "conversations": conversations,
+            "broadcasts": broadcasts,
             "start_form": start_form or StartConversationForm(),
-            "directory_users": users,
+            "broadcast_form": broadcast_form or BroadcastConversationForm(),
         },
     )
 
@@ -52,6 +60,25 @@ def conversation_start(request):
         )
         return redirect("conversation_detail", pk=conversation.pk)
     return _render_inbox(request, start_form=form)
+
+
+@login_required
+@require_POST
+def broadcast_start(request):
+    form = BroadcastConversationForm(request.POST)
+    if form.is_valid():
+        conversation = Conversation.objects.create(
+            title=form.cleaned_data["title"],
+            is_broadcast=True,
+        )
+        conversation.members.add(request.user)
+        DirectMessage.objects.create(
+            conversation=conversation,
+            sender=request.user,
+            body=form.cleaned_data["body"],
+        )
+        return redirect("conversation_detail", pk=conversation.pk)
+    return _render_inbox(request, broadcast_form=form)
 
 
 def _render_conversation(

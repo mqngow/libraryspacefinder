@@ -7,22 +7,26 @@
 
     <section class="panel">
         <h2>{{ display_label }}</h2>
-        <p class="lede">
-            Members:
-            {% for m in members %}
-                <span>{{ m.label }}{% if m.is_admin %} (Admin){% endif %}</span>{% if not forloop.last %}, {% endif %}
-            {% endfor %}
-        </p>
+        {% if conversation.is_broadcast %}
+            <p class="lede">Open group conversation and announcement channel visible to all signed-in users.</p>
+        {% else %}
+            <p class="lede">
+                Members:
+                {% for m in members %}
+                    <span>{{ m.label }}{% if m.is_admin %} (Admin){% endif %}</span>{% if not forloop.last %}, {% endif %}
+                {% endfor %}
+            </p>
 
-        <form method="post" action="{% url 'conversation_add_member' conversation.pk %}" class="filters" style="margin-bottom: 0;">
-            {% csrf_token %}
-            <div class="grow">
-                <label for="{{ member_form.member.id_for_label }}">{{ member_form.member.label }}</label>
-                {{ member_form.member }}
-                {{ member_form.member.errors }}
-            </div>
-            <button class="button-secondary" type="submit">Add member</button>
-        </form>
+            <form method="post" action="{% url 'conversation_add_member' conversation.pk %}" class="filters" style="margin-bottom: 0;">
+                {% csrf_token %}
+                <div class="grow">
+                    <label for="{{ member_form.member.id_for_label }}">{{ member_form.member.label }}</label>
+                    {{ member_form.member }}
+                    {{ member_form.member.errors }}
+                </div>
+                <button class="button-secondary" type="submit">Add member</button>
+            </form>
+        {% endif %}
     </section>
 
     <section class="panel" style="margin-top: 16px;">

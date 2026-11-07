@@ -127,3 +127,46 @@ class DirectMessagingTests(TestCase):
         page = self.client.get(reverse("conversation_detail", args=[conv.pk]))
         self.assertEqual(page.status_code, 200)
         self.assertContains(page, "Group Study")
+
+
+class BroadcastAndGroupConversationTests(TestCase):
+    """Announcements and group conversations open to all signed-in users."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.student = User.objects.create_user(username="riley", first_name="Riley")
+        cls.other_user = User.objects.create_user(username="sam", first_name="Sam")
+        cls.admin = User.objects.create_user(
+            username="morgan", first_name="Morgan", is_staff=True
+        )
+
+    def test_broadcast_conversation_is_visible_and_open_to_all_users(self):
+        self.client.force_login(self.admin)
+        response = self.client.post(
+            reverse("broadcast_start"),
+            {
+                "title": "Finals Study Group Finder",
+                "body": "Post here to find study partners for finals week!",
+            },
+        )
+        conv = Conversation.objects.get()
+        self.assertTrue(conv.is_broadcast)
+        self.assertRedirects(response, reverse("conversation_detail", args=[conv.pk]))
+
+        # Any other user who was not explicitly added can see it in their inbox and reply
+        self.client.force_login(self.other_user)
+        inbox = self.client.get(reverse("inbox"))
+        self.assertContains(inbox, "Finals Study Group Finder")
+
+        detail = self.client.get(reverse("conversation_detail", args=[conv.pk]))
+        self.assertEqual(detail.status_code, 200)
+        self.assertContains(
+            detail, "Post here to find study partners for finals week!"
+        )
+
+        reply = self.client.post(
+            reverse("conversation_send", args=[conv.pk]),
+            {"body": "Anyone studying for CS 3240 at Shannon?"},
+        )
+        self.assertRedirects(reply, reverse("conversation_detail", args=[conv.pk]))
+        self.assertEqual(conv.messages.count(), 2)

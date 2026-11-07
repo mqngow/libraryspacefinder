@@ -5,12 +5,18 @@ from spaces.models import display_name
 
 
 class Conversation(models.Model):
-    """A private direct-message thread only visible to its members."""
+    """A conversation thread: either private to its members or open to all users."""
 
     title = models.CharField(max_length=200, blank=True)
+    is_broadcast = models.BooleanField(
+        "Open to all users",
+        default=False,
+        help_text="When checked, all signed-in users can view and participate in this conversation.",
+    )
     members = models.ManyToManyField(
         settings.AUTH_USER_MODEL,
         related_name="conversations",
+        blank=True,
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -22,7 +28,9 @@ class Conversation(models.Model):
         return self.title or f"Conversation #{self.pk}"
 
     def is_member(self, user):
-        return user.is_authenticated and self.members.filter(pk=user.pk).exists()
+        if not user.is_authenticated:
+            return False
+        return self.is_broadcast or self.members.filter(pk=user.pk).exists()
 
     def label_for(self, viewer):
         if self.title:
@@ -34,7 +42,7 @@ class Conversation(models.Model):
 
 
 class DirectMessage(models.Model):
-    """A message inside a private conversation."""
+    """A message inside a conversation."""
 
     conversation = models.ForeignKey(
         Conversation,

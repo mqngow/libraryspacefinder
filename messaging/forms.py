@@ -74,3 +74,32 @@ class AddMemberForm(forms.Form):
 
     def clean_member(self):
         return _find_user(self.cleaned_data["member"])
+
+
+class BroadcastConversationForm(forms.Form):
+    title = forms.CharField(
+        label="Topic / Group Title",
+        max_length=200,
+        widget=forms.TextInput(
+            attrs={
+                "class": "input",
+                "placeholder": "e.g. Midterm Study Group or General Announcement",
+            }
+        ),
+    )
+    body = forms.CharField(
+        label="Message",
+        strip=False,
+        widget=forms.Textarea(
+            attrs={"class": "input", "rows": 3, "placeholder": "Write a message to all users..."}
+        ),
+    )
+
+    def clean_title(self):
+        title = self.cleaned_data["title"].strip()
+        if not title:
+            raise forms.ValidationError("Enter a topic title.")
+        return title
+
+    def clean_body(self):
+        return _clean_message(self.cleaned_data["body"])
