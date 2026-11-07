@@ -137,3 +137,17 @@ class LibCalAvailabilityScraperTests(TestCase):
         self.assertContains(by_date_only, "318 D")
         self.assertNotContains(by_date_only, "318 C")
         self.assertContains(by_date_only, "Available on 2026-11-09")
+
+    def test_available_only_toggle_filters_to_available_spaces(self):
+        Space.objects.update(
+            availability_status=Space.AvailabilityStatus.OCCUPIED
+        )
+        self.space.availability_status = Space.AvailabilityStatus.AVAILABLE
+        self.space.earliest_available_time = "Now"
+        self.space.save(
+            update_fields=["availability_status", "earliest_available_time"]
+        )
+
+        response = self.client.get(reverse("space_list"), {"available": "1"})
+        self.assertContains(response, "318 C")
+        self.assertNotContains(response, "318 D")

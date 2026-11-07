@@ -116,6 +116,7 @@ def space_list(request):
         refresh_if_stale()
     query = request.GET.get("q", "").strip()
     space_type = request.GET.get("type", "").strip()
+    available_only = request.GET.get("available") in ("1", "on", "true")
     date_filter = request.GET.get("date", "").strip()
     time_filter = request.GET.get("time", "").strip()
     spaces = Space.objects.select_related("library").annotate(
@@ -135,6 +136,12 @@ def space_list(request):
         spaces = spaces.filter(space_type=space_type)
     else:
         space_type = ""
+
+    if available_only:
+        spaces = spaces.filter(
+            is_closed=False,
+            availability_status=Space.AvailabilityStatus.AVAILABLE,
+        )
 
     if date_filter:
         available_eids = get_available_eids_for_datetime(
@@ -158,6 +165,7 @@ def space_list(request):
             "query": query,
             "space_type": space_type,
             "space_types": Space.SpaceType.choices,
+            "available_only": available_only,
             "date_filter": date_filter,
             "time_filter": time_filter,
         },

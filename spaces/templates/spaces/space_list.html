@@ -12,6 +12,25 @@
         background: #fee2e2 !important;
         color: #991b1b !important;
     }
+    .toggle-filter {
+        display: flex !important;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 12px;
+        border: 1px solid #d1d5db;
+        border-radius: 7px;
+        background: white;
+        color: #232d4b !important;
+        font-size: 14px !important;
+        font-weight: bold;
+        margin-bottom: 0 !important;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+    .toggle-filter input {
+        width: auto !important;
+        margin: 0;
+    }
 </style>
 {% endblock %}
 
@@ -47,8 +66,14 @@
                 <label for="time">At time (optional)</label>
                 <input id="time" type="time" name="time" value="{{ time_filter }}">
             </div>
+            <div>
+                <label class="toggle-filter" for="available">
+                    <input id="available" type="checkbox" name="available" value="1" {% if available_only %}checked{% endif %} onchange="this.form.submit()">
+                    Available today only
+                </label>
+            </div>
             <button class="button" type="submit">Search</button>
-            {% if query or space_type or date_filter or time_filter %}
+            {% if query or space_type or available_only or date_filter or time_filter %}
                 <a class="button-secondary" href="{% url 'space_list' %}">Clear</a>
             {% endif %}
         </form>
