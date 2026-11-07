@@ -4,7 +4,13 @@
 
 {% block content %}
     <section class="panel">
-        <h2>Find a library space</h2>
+        <div class="toolbar">
+            <h2>Find a library space</h2>
+            <form method="post" action="{% url 'refresh_availability' %}">
+                {% csrf_token %}
+                <button class="button-secondary" type="submit">Refresh live availability</button>
+            </form>
+        </div>
         <p class="lede">Search by library, location, or space. This list is not exhaustive. It includes only spaces whose name, floor, and capacity are published by the UVA Library.</p>
         <form class="filters" method="get" action="{% url 'space_list' %}">
             <div class="grow">
@@ -39,12 +45,17 @@
                     <li>Capacity {{ space.capacity }}</li>
                     {% if space.is_closed %}
                         <li>Closed – {{ space.get_closure_reason_display }}</li>
+                    {% elif space.libcal_eid %}
+                        <li>{{ space.get_availability_status_display }}</li>
                     {% endif %}
                 </ul>
                 {% if space.description %}
                     <p class="description">{{ space.description }}</p>
                 {% endif %}
                 <div class="actions">
+                    {% if space.reservation_url and not space.is_closed %}
+                        <a class="button" href="{{ space.reservation_url }}" target="_blank" rel="noopener">Reserve on UVA LibCal</a>
+                    {% endif %}
                     <a class="button-secondary" href="{% url 'space_detail' space.pk %}">Condition reports{% if space.condition_report_count %} ({{ space.condition_report_count }}){% endif %}</a>
                 </div>
             </article>

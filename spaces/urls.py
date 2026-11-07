@@ -4,6 +4,7 @@ from . import views
 
 urlpatterns = [
     path("", views.space_list, name="space_list"),
+    path("refresh-availability/", views.refresh_availability, name="refresh_availability"),
     path("<int:pk>/", views.space_detail, name="space_detail"),
     path(
         "<int:pk>/conditions/",

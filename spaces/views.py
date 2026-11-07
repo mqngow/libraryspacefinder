@@ -8,6 +8,7 @@ from django.views.decorators.http import require_POST
 
 from .forms import ConditionReplyForm, ConditionReportForm, SpaceForm
 from .models import ConditionReport, Space
+from .scraper import refresh_if_stale, refresh_libcal_availability
 
 
 def library_manager_required(view):
@@ -23,6 +24,8 @@ def library_manager_required(view):
 
 
 def space_list(request):
+    if request.GET.get("auto_refresh") == "1":
+        refresh_if_stale()
     query = request.GET.get("q", "").strip()
     space_type = request.GET.get("type", "").strip()
     spaces = Space.objects.select_related("library").annotate(
@@ -53,6 +56,17 @@ def space_list(request):
             "space_types": Space.SpaceType.choices,
         },
     )
+
+
+@require_POST
+def refresh_availability(request):
+    """Manually trigger the UVA LibCal availability scraper."""
+    updated = refresh_libcal_availability()
+    messages.success(
+        request,
+        f"Updated live availability from UVA LibCal for {updated} space(s).",
+    )
+    return redirect("space_list")
 
 
 @library_manager_required
