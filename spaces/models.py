@@ -1,3 +1,4 @@
+
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
@@ -84,8 +85,12 @@ class Space(models.Model):
     has_natural_light = models.BooleanField("Natural light", default=False)
     has_whiteboard = models.BooleanField("Whiteboard", default=False)
 
-    # The amenity fields students can filter by, in display order.
-    AMENITY_FIELDS = ["has_outlets", "is_quiet", "has_natural_light", "has_whiteboard"]
+    AMENITY_FIELDS = [
+        "has_outlets",
+        "is_quiet",
+        "has_natural_light",
+        "has_whiteboard",
+    ]
 
     class Meta:
         ordering = ["library__name", "name"]
@@ -105,7 +110,7 @@ class Space(models.Model):
 
     @property
     def amenity_labels(self):
-        """Labels of the amenities this space offers, e.g. ["Outlets", "Whiteboard"]."""
+        """Labels of the amenities this space offers."""
         return [
             self._meta.get_field(field).verbose_name
             for field in self.AMENITY_FIELDS
@@ -128,6 +133,11 @@ class ConditionReport(models.Model):
         MISSING_WHITEBOARD = "missing_whiteboard", "Missing whiteboard"
         OTHER = "other", "Other"
 
+    class ModerationStatus(models.TextChoices):
+        OPEN = "open", "Open"
+        DISMISSED = "dismissed", "Dismissed"
+        RESOLVED = "resolved", "Resolved"
+
     space = models.ForeignKey(
         Space,
         on_delete=models.CASCADE,
@@ -138,9 +148,23 @@ class ConditionReport(models.Model):
         on_delete=models.CASCADE,
         related_name="condition_reports",
     )
-    category = models.CharField("Condition", max_length=32, choices=Category.choices)
+    category = models.CharField(
+        "Condition",
+        max_length=32,
+        choices=Category.choices,
+    )
     body = models.TextField("Message")
-    image = models.ImageField("Photo", upload_to="condition_reports/", blank=True)
+    image = models.ImageField(
+        "Photo",
+        upload_to="condition_reports/",
+        blank=True,
+    )
+    status = models.CharField(
+        "Moderation status",
+        max_length=16,
+        choices=ModerationStatus.choices,
+        default=ModerationStatus.OPEN,
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -159,10 +183,11 @@ class ConditionReport(models.Model):
 
     def can_delete(self, user):
         """Authors may delete their own threads; staff may delete any thread."""
-        return user.is_authenticated and (user.is_staff or user.pk == self.author_id)
+        return user.is_authenticated and (
+            user.is_staff or user.pk == self.author_id
+        )
 
     def delete(self, *args, **kwargs):
-        # Remove the uploaded photo from storage (S3 or local) along with the row.
         if self.image:
             self.image.delete(save=False)
         return super().delete(*args, **kwargs)
@@ -199,9 +224,8 @@ class ConditionReply(models.Model):
         return is_uva_verified(self.author)
 
 
-
 class CrowdRating(models.Model):
-    """A 1–10 crowd rating submitted for a library, averaged over the last hour."""
+    """A 1–10 crowd rating submitted for a library."""
 
     library = models.ForeignKey(
         Library,
@@ -247,11 +271,17 @@ class FloorCrowdReport(models.Model):
         on_delete=models.CASCADE,
         related_name="floor_reports",
     )
-    level = models.CharField(max_length=16, choices=Level.choices)
+    level = models.CharField(
+        max_length=16,
+        choices=Level.choices,
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["-created_at", "-pk"]
 
     def __str__(self):
-        return f"{self.library}, {self.floor}: {self.get_level_display()}"
+        return (
+            f"{self.library}, {self.floor}: "
+            f"{self.get_level_display()}"
+        )
