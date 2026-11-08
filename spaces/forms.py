@@ -18,6 +18,7 @@ class SpaceForm(forms.ModelForm):
             "description",
             "is_closed",
             "closure_reason",
+            *Space.AMENITY_FIELDS,
         ]
         widgets = {
             "library": forms.Select(attrs={"class": "input"}),

@@ -72,8 +72,17 @@
                     Available today only
                 </label>
             </div>
+            <div>
+                <label>Amenities</label>
+                {% for value, label in amenity_choices %}
+                    <label class="toggle-filter">
+                        <input type="checkbox" name="amenity" value="{{ value }}" {% if value in amenities %}checked{% endif %}>
+                        {{ label }}
+                    </label>
+                {% endfor %}
+            </div>
             <button class="button" type="submit">Search</button>
-            {% if query or space_type or available_only or date_filter or time_filter %}
+            {% if query or space_type or available_only or date_filter or time_filter or amenities %}
                 <a class="button-secondary" href="{% url 'space_list' %}">Clear</a>
             {% endif %}
         </form>
@@ -89,6 +98,9 @@
                     <li>{{ space.get_space_type_display }}</li>
                     <li>{% if "floor" in space.floor|lower %}{{ space.floor }}{% else %}Floor {{ space.floor }}{% endif %}</li>
                     <li>Capacity {{ space.capacity }}</li>
+                    {% for amenity in space.amenity_labels %}
+                        <li>{{ amenity }}</li>
+                    {% endfor %}
                     {% if space.is_closed %}
                         <li class="status-occupied">Closed – {{ space.get_closure_reason_display }}</li>
                     {% elif date_filter %}

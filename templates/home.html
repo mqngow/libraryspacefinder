@@ -100,11 +100,13 @@
                     <li>
                         {% if library.crowd_avg %}
                             How crowded: {{ library.crowd_avg|floatformat:1 }} / 10 ({{ library.crowd_count }} report{{ library.crowd_count|pluralize }} this hour)
+                            · Updated {{ library.crowd_updated_at|timesince }} ago
                         {% else %}
                             How crowded: No reports in the past hour
                         {% endif %}
                     </li>
                 </ul>
+                <p><a href="{% url 'library_detail' library.pk %}">See crowd levels by floor</a></p>
                 <form class="crowd-scale" method="post" action="{% url 'rate_library_crowd' library.pk %}">
                     {% csrf_token %}
                     <span class="crowd-label">How crowded is {{ library.name }} right now? (1 = empty, 10 = packed):</span>

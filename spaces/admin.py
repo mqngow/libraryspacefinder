@@ -1,6 +1,13 @@
 from django.contrib import admin
 
-from .models import ConditionReply, ConditionReport, CrowdRating, Library, Space
+from .models import (
+    ConditionReply,
+    ConditionReport,
+    CrowdRating,
+    FloorCrowdReport,
+    Library,
+    Space,
+)
 
 
 class SpaceInline(admin.TabularInline):
@@ -18,7 +25,7 @@ class LibraryAdmin(admin.ModelAdmin):
 @admin.register(Space)
 class SpaceAdmin(admin.ModelAdmin):
     list_display = ("name", "library", "space_type", "floor", "capacity", "is_closed", "closure_reason")
-    list_filter = ("space_type", "library", "is_closed", "closure_reason")
+    list_filter = ("space_type", "library", "is_closed", "closure_reason", *Space.AMENITY_FIELDS)
     search_fields = ("name", "library__name", "library__location")
 
 
@@ -40,3 +47,9 @@ class ConditionReportAdmin(admin.ModelAdmin):
 class CrowdRatingAdmin(admin.ModelAdmin):
     list_display = ("library", "score", "user", "created_at")
     list_filter = ("library", "score")
+
+
+@admin.register(FloorCrowdReport)
+class FloorCrowdReportAdmin(admin.ModelAdmin):
+    list_display = ("library", "floor", "level", "user", "created_at")
+    list_filter = ("library", "level")
