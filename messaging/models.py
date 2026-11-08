@@ -1,3 +1,4 @@
+
 from django.conf import settings
 from django.db import models
 
@@ -70,3 +71,41 @@ class DirectMessage(models.Model):
     @property
     def sender_is_admin(self):
         return self.sender.is_staff or self.sender.is_superuser
+
+
+class ConversationReport(models.Model):
+    """A user-submitted report about a spam or inappropriate public conversation."""
+
+    class Status(models.TextChoices):
+        OPEN = "open", "Open"
+        DISMISSED = "dismissed", "Dismissed"
+        RESOLVED = "resolved", "Resolved"
+
+    conversation = models.ForeignKey(
+        Conversation,
+        on_delete=models.CASCADE,
+        related_name="moderation_reports",
+        limit_choices_to={"is_broadcast": True},
+    )
+    reporter = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="conversation_reports",
+    )
+    reason = models.TextField(
+        "Reason for report",
+        max_length=2000,
+    )
+    status = models.CharField(
+        "Moderation status",
+        max_length=16,
+        choices=Status.choices,
+        default=Status.OPEN,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self):
+        return f"Report on {self.conversation}"

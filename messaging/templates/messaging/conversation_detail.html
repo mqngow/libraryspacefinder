@@ -1,3 +1,4 @@
+
 {% extends "spaces/base.html" %}
 
 {% block title %}{{ display_label }} | Messages{% endblock %}
@@ -7,8 +8,11 @@
 
     <section class="panel">
         <h2>{{ display_label }}</h2>
+
         {% if conversation.is_broadcast %}
-            <p class="lede">Open group conversation and announcement channel visible to all signed-in users.</p>
+            <p class="lede">
+                Open group conversation and announcement channel visible to all signed-in users.
+            </p>
         {% else %}
             <p class="lede">
                 Members:
@@ -17,41 +21,94 @@
                 {% endfor %}
             </p>
 
-            <form method="post" action="{% url 'conversation_add_member' conversation.pk %}" class="filters" style="margin-bottom: 0;">
+            <form method="post"
+                  action="{% url 'conversation_add_member' conversation.pk %}"
+                  class="filters"
+                  style="margin-bottom: 0;">
                 {% csrf_token %}
                 <div class="grow">
-                    <label for="{{ member_form.member.id_for_label }}">{{ member_form.member.label }}</label>
+                    <label for="{{ member_form.member.id_for_label }}">
+                        {{ member_form.member.label }}
+                    </label>
                     {{ member_form.member }}
                     {{ member_form.member.errors }}
                 </div>
-                <button class="button-secondary" type="submit">Add member</button>
+                <button class="button-secondary" type="submit">
+                    Add member
+                </button>
             </form>
         {% endif %}
     </section>
 
     <section class="panel" style="margin-top: 16px;">
         <h2>Messages</h2>
+
         {% for msg in chat_messages %}
             <article class="thread" id="msg-{{ msg.pk }}">
                 <p class="thread-meta">
-                    <strong>{{ msg.sender_label }}</strong>{% if msg.sender_is_admin %} <span class="verified">Admin</span>{% endif %}
+                    <strong>{{ msg.sender_label }}</strong>
+                    {% if msg.sender_is_admin %}
+                        <span class="verified">Admin</span>
+                    {% endif %}
                     · {{ msg.created_at|date:"M j, Y, g:i a" }}
                 </p>
-                <p class="description">{{ msg.body|linebreaksbr }}</p>
+                <p class="description">
+                    {{ msg.body|linebreaksbr }}
+                </p>
             </article>
         {% empty %}
             <p class="note">No messages yet.</p>
         {% endfor %}
 
         <h3 class="thread-heading">Send a message</h3>
-        <form method="post" action="{% url 'conversation_send' conversation.pk %}">
+
+        <form method="post"
+              action="{% url 'conversation_send' conversation.pk %}">
             {% csrf_token %}
             <div class="field">
-                <label for="{{ message_form.body.id_for_label }}">{{ message_form.body.label }}</label>
+                <label for="{{ message_form.body.id_for_label }}">
+                    {{ message_form.body.label }}
+                </label>
                 {{ message_form.body }}
                 {{ message_form.body.errors }}
             </div>
             <button class="button" type="submit">Send</button>
         </form>
     </section>
+
+    {% if conversation.is_broadcast %}
+        <section class="panel" style="margin-top: 16px;">
+            <h2>Report Conversation</h2>
+
+            <p class="lede">
+                If this public conversation contains spam, inappropriate
+                content, or misleading information, you can report it
+                to the administrators for review.
+            </p>
+
+            <form method="post"
+                  action="{% url 'conversation_report' conversation.pk %}">
+                {% csrf_token %}
+
+                <div class="field">
+                    <label for="report-reason">
+                        Reason for reporting
+                    </label>
+
+                    <textarea
+                        id="report-reason"
+                        name="reason"
+                        class="input"
+                        rows="4"
+                        maxlength="2000"
+                        placeholder="Explain why this conversation should be reviewed."
+                        required></textarea>
+                </div>
+
+                <button class="button-secondary" type="submit">
+                    Submit Report
+                </button>
+            </form>
+        </section>
+    {% endif %}
 {% endblock %}

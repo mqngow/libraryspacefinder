@@ -1,3 +1,4 @@
+
 from django.urls import path
 
 from . import views
@@ -12,5 +13,10 @@ urlpatterns = [
         "<int:pk>/add-member/",
         views.conversation_add_member,
         name="conversation_add_member",
+    ),
+    path(
+        "<int:pk>/report/",
+        views.conversation_report,
+        name="conversation_report",
     ),
 ]
