@@ -4,7 +4,7 @@ import sys
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.db.models import Avg, Count, Q
+from django.db.models import Avg, Count, Max, Q
 from django.http import HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -14,7 +14,7 @@ from django.views.decorators.http import require_POST
 from accounts.karma import POINTS_FOR_VERIFIED_REPORT, record_crowd_report, summary
 
 from .forms import ConditionReplyForm, ConditionReportForm, SpaceForm
-from .models import ConditionReport, CrowdRating, Library, Space
+from .models import ConditionReport, CrowdRating, FloorCrowdReport, Library, Space
 from .scraper import (
     get_available_eids_for_datetime,
     refresh_if_stale,
@@ -68,6 +68,10 @@ def home(request):
                 "crowd_ratings",
                 filter=Q(crowd_ratings__created_at__gte=cutoff),
                 distinct=True,
+            ),
+            crowd_updated_at=Max(
+                "crowd_ratings__created_at",
+                filter=Q(crowd_ratings__created_at__gte=cutoff),
             ),
         )
     )
@@ -144,6 +148,70 @@ def rate_library_crowd(request, pk):
     return redirect("home")
 
 
+# Floor crowd reports older than this no longer count toward the current status.
+FLOOR_CROWD_WINDOW = timedelta(hours=1)
+
+
+def floor_statuses(library):
+    """Return the current crowd status of each floor in a library.
+
+    A floor's level is its most recent report from the past hour. "Confirmed by"
+    counts the different students who reported that same level in that hour.
+    """
+    cutoff = timezone.now() - FLOOR_CROWD_WINDOW
+    recent = list(library.floor_reports.filter(created_at__gte=cutoff))  # newest first
+    floors = library.spaces.order_by("floor").values_list("floor", flat=True).distinct()
+
+    statuses = []
+    for floor in floors:
+        reports = [r for r in recent if r.floor == floor]
+        status = {"floor": floor, "latest": None, "confirmed_by": 0}
+        if reports:
+            latest = reports[0]
+            status["latest"] = latest
+            status["confirmed_by"] = len(
+                {r.user_id for r in reports if r.level == latest.level}
+            )
+        statuses.append(status)
+    return statuses
+
+
+def library_detail(request, pk):
+    """Show each floor's crowd level with one-tap buttons to report it."""
+    library = get_object_or_404(Library, pk=pk)
+    return render(
+        request,
+        "spaces/library_detail.html",
+        {
+            "library": library,
+            "floors": floor_statuses(library),
+            "levels": FloorCrowdReport.Level.choices,
+        },
+    )
+
+
+@login_required
+@require_POST
+def report_floor_crowd(request, pk):
+    """Record a one-tap Empty / Busy / Full report for one floor."""
+    library = get_object_or_404(Library, pk=pk)
+    floor = request.POST.get("floor", "")
+    level = request.POST.get("level", "")
+    if level not in FloorCrowdReport.Level.values:
+        return HttpResponseBadRequest("Unknown crowd level.")
+    if not library.spaces.filter(floor=floor).exists():
+        return HttpResponseBadRequest("Unknown floor.")
+
+    report = FloorCrowdReport.objects.create(
+        library=library, floor=floor, user=request.user, level=level
+    )
+    messages.success(
+        request,
+        f"Thanks! Marked {floor} of {library.name} as {report.get_level_display()}.",
+    )
+    return redirect("library_detail", pk=library.pk)
+
+
 def space_list(request):
     if "test" not in sys.argv or request.GET.get("auto_refresh") == "1":
         refresh_if_stale()
@@ -152,6 +220,7 @@ def space_list(request):
     available_only = request.GET.get("available") in ("1", "on", "true")
     date_filter = request.GET.get("date", "").strip()
     time_filter = request.GET.get("time", "").strip()
+    amenities = [f for f in request.GET.getlist("amenity") if f in Space.AMENITY_FIELDS]
     spaces = Space.objects.select_related("library").annotate(
         condition_report_count=Count("condition_reports")
     )
@@ -175,6 +244,10 @@ def space_list(request):
             is_closed=False,
             availability_status=Space.AvailabilityStatus.AVAILABLE,
         )
+
+    if amenities:
+        # Only keep spaces that offer every selected amenity.
+        spaces = spaces.filter(**{field: True for field in amenities})
 
     if date_filter:
         available_eids = get_available_eids_for_datetime(
@@ -201,6 +274,11 @@ def space_list(request):
             "available_only": available_only,
             "date_filter": date_filter,
             "time_filter": time_filter,
+            "amenities": amenities,
+            "amenity_choices": [
+                (field, Space._meta.get_field(field).verbose_name)
+                for field in Space.AMENITY_FIELDS
+            ],
         },
     )
 

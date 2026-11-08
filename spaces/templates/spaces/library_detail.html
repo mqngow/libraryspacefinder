@@ -1,0 +1,55 @@
+{% extends "spaces/base.html" %}
+
+{% block title %}{{ library.name }}{% endblock %}
+
+{% block extra_head %}
+<style>
+    .level-empty { background: #dcfce7 !important; color: #14532d !important; }
+    .level-busy { background: #fef3c7 !important; color: #92400e !important; }
+    .level-full { background: #fee2e2 !important; color: #991b1b !important; }
+    .level-buttons { display: flex; gap: 8px; margin-top: 12px; }
+</style>
+{% endblock %}
+
+{% block content %}
+    <p class="back"><a href="{% url 'home' %}">Back to home</a></p>
+
+    <section class="panel">
+        <h2>{{ library.name }}</h2>
+        <p class="location">{{ library.location }}</p>
+        <p class="lede">Crowd levels for each floor, based on student reports from the past hour.</p>
+        {% if not user.is_authenticated %}
+            <p class="note"><a href="{% url 'account_login' %}?next={{ request.path|urlencode }}">Sign in</a> to report how crowded a floor is.</p>
+        {% endif %}
+    </section>
+
+    <div class="cards" style="margin-top: 16px;">
+        {% for status in floors %}
+            <article class="card">
+                <h3>{% if "floor" in status.floor|lower %}{{ status.floor }}{% else %}Floor {{ status.floor }}{% endif %}</h3>
+                <ul class="meta">
+                    {% if status.latest %}
+                        <li class="level-{{ status.latest.level }}">{{ status.latest.get_level_display }}</li>
+                        <li>Updated {{ status.latest.created_at|timesince }} ago</li>
+                        <li>Confirmed by {{ status.confirmed_by }} student{{ status.confirmed_by|pluralize }}</li>
+                    {% else %}
+                        <li>No reports in the past hour</li>
+                    {% endif %}
+                </ul>
+                {% if user.is_authenticated %}
+                    <form method="post" action="{% url 'report_floor_crowd' library.pk %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="floor" value="{{ status.floor }}">
+                        <div class="level-buttons">
+                            {% for value, label in levels %}
+                                <button class="button-secondary button-small" type="submit" name="level" value="{{ value }}">{{ label }}</button>
+                            {% endfor %}
+                        </div>
+                    </form>
+                {% endif %}
+            </article>
+        {% empty %}
+            <p class="empty">This library has no spaces listed yet.</p>
+        {% endfor %}
+    </div>
+{% endblock %}
