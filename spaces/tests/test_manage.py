@@ -87,6 +87,16 @@ class ManageSpacesTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
 
+    def test_manager_can_open_the_add_and_edit_forms(self):
+        self.client.force_login(self.manager)
+
+        add = self.client.get(reverse("space_create"))
+        edit = self.client.get(reverse("space_edit", kwargs={"pk": self.space.pk}))
+
+        self.assertContains(add, "Add a space")
+        self.assertEqual(edit.status_code, 200)
+        self.assertContains(edit, 'value="Managed Room"')
+
     def test_manager_can_add_a_space(self):
         self.client.force_login(self.manager)
 
