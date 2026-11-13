@@ -1,6 +1,7 @@
 import io
 import shutil
 import tempfile
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -141,6 +142,19 @@ class ReportDeleteAndImageTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
+        self.assertFalse(ConditionReport.objects.exists())
+
+    def test_oversized_photo_is_rejected(self):
+        self.client.force_login(self.author)
+
+        with mock.patch("spaces.forms.IMAGE_MAX_BYTES", 10):
+            response = self.client.post(
+                reverse("condition_report_create", args=[self.space.pk]),
+                {"category": "other", "body": "Big photo.", "image": png_upload()},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Keep the photo under 5 MB.")
         self.assertFalse(ConditionReport.objects.exists())
 
     def test_deleting_thread_removes_photo_from_storage(self):

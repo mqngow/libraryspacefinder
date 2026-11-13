@@ -98,7 +98,7 @@ The CI configuration was also updated, and all 60 Django tests passed locally. G
 python manage.py test
 ```
 
-The suite lives in `accounts/tests/`, `spaces/tests/` and `announcements/tests/` and covers Google login and logout, the profile page, role display, admin permissions, spaces and condition reports, and announcements. It needs no Google credentials: the sign-in tests run the real login flow and fake only Google's token response.
+The suite lives in `accounts/tests/`, `spaces/tests/`, `announcements/tests/` and `libraryspacefinder/tests/` and covers Google login and logout, the profile page, role display, admin permissions, spaces and condition reports, announcements, and the S3 storage settings Heroku runs with. It needs no Google credentials: the sign-in tests run the real login flow and fake only Google's token response.
 
 ## Announcements
 

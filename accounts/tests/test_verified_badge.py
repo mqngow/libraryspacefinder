@@ -1,10 +1,12 @@
 from allauth.account.models import EmailAddress
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import AnonymousUser
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
+from accounts.models import is_uva_verified
 from spaces.models import ConditionReply, ConditionReport, Library, Space
 
 from .utils import GoogleLoginTestCase
@@ -33,6 +35,9 @@ class ProfileBadgeTests(GoogleLoginTestCase):
 
         self.assertNotContains(self.client.get(reverse("profile")), BADGE)
 
+
+    def test_anonymous_visitor_is_not_verified(self):
+        self.assertFalse(is_uva_verified(AnonymousUser()))
 
 class ThreadBadgeTests(TestCase):
     """The space page marks authors who verified a UVA address."""

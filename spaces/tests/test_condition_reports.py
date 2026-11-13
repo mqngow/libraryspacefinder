@@ -267,6 +267,18 @@ class ConditionReportTests(TestCase):
         self.assertContains(reply, "Write a message.")
         self.assertEqual(report.replies.count(), 0)
 
+    def test_overlong_message_is_rejected(self):
+        self.client.force_login(self.student)
+
+        response = self.client.post(
+            reverse("condition_report_create", args=[self.space.pk]),
+            {"category": "cleanliness", "body": "x" * 2001},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Keep the message under 2,000 characters.")
+        self.assertEqual(ConditionReport.objects.count(), 0)
+
     def test_report_and_reply_text_is_escaped(self):
         report = ConditionReport.objects.create(
             space=self.space,
