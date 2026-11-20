@@ -1,0 +1,97 @@
+{% extends "spaces/base.html" %}
+
+{% block title %}Study Groups{% endblock %}
+
+{% block content %}
+    <section class="panel">
+        <h2>Find Study Groups</h2>
+        <p class="lede">Search study groups by course code or keyword, join classmates, and coordinate in group chat.</p>
+
+        <form class="filters" method="get" action="{% url 'study_group_list' %}">
+            <div>
+                <label for="course">Course code or name</label>
+                <input id="course" type="search" name="course" value="{{ course_filter }}" placeholder="e.g. CS 3240, ECON 2010">
+            </div>
+            <div class="grow">
+                <label for="q">Search keyword</label>
+                <input id="q" type="search" name="q" value="{{ query }}" placeholder="Group topic, project, or exam prep">
+            </div>
+            <button class="button" type="submit">Search</button>
+            {% if query or course_filter %}
+                <a class="button-secondary" href="{% url 'study_group_list' %}">Clear</a>
+            {% endif %}
+        </form>
+    </section>
+
+    <section class="panel" style="margin-top: 16px;">
+        <h2>Study Groups</h2>
+        <div class="cards" style="margin-top: 16px;">
+            {% for group in groups %}
+                <article class="card" style="box-shadow: none; border: 1px solid #e5e7eb;">
+                    <h3><a href="{% url 'study_group_detail' group.pk %}">{{ group.name }}</a></h3>
+                    <ul class="meta">
+                        <li>{{ group.course_code }}{% if group.course_name %} – {{ group.course_name }}{% endif %}</li>
+                        <li>{{ group.member_count }} member{{ group.member_count|pluralize }}</li>
+                        {% if group.pk in member_group_ids %}
+                            <li>Joined</li>
+                        {% endif %}
+                    </ul>
+                    {% if group.description %}
+                        <p class="description">{{ group.description|linebreaksbr }}</p>
+                    {% endif %}
+                    <div class="actions">
+                        <a class="button-secondary" href="{% url 'study_group_detail' group.pk %}">View group</a>
+                        {% if user.is_authenticated %}
+                            {% if group.pk in member_group_ids %}
+                                {% if group.conversation %}
+                                    <a class="button" href="{% url 'conversation_detail' group.conversation.pk %}">Open group chat</a>
+                                {% endif %}
+                            {% else %}
+                                <form method="post" action="{% url 'study_group_join' group.pk %}">
+                                    {% csrf_token %}
+                                    <button class="button" type="submit">Join group</button>
+                                </form>
+                            {% endif %}
+                        {% else %}
+                            <a class="button-secondary" href="{% url 'account_login' %}?next={{ request.path|urlencode }}">Sign in to join</a>
+                        {% endif %}
+                    </div>
+                </article>
+            {% empty %}
+                <p class="note">No study groups match your search.</p>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="panel" style="margin-top: 16px;">
+        <h2>Create a Study Group</h2>
+        {% if user.is_authenticated %}
+            <form method="post" action="{% url 'study_group_create' %}">
+                {% csrf_token %}
+                <div class="field">
+                    <label for="{{ group_form.name.id_for_label }}">{{ group_form.name.label }}</label>
+                    {{ group_form.name }}
+                    {{ group_form.name.errors }}
+                </div>
+                <div class="field">
+                    <label for="{{ group_form.course_code.id_for_label }}">{{ group_form.course_code.label }}</label>
+                    {{ group_form.course_code }}
+                    {{ group_form.course_code.errors }}
+                </div>
+                <div class="field">
+                    <label for="{{ group_form.course_name.id_for_label }}">{{ group_form.course_name.label }}</label>
+                    {{ group_form.course_name }}
+                    {{ group_form.course_name.errors }}
+                </div>
+                <div class="field">
+                    <label for="{{ group_form.description.id_for_label }}">{{ group_form.description.label }}</label>
+                    {{ group_form.description }}
+                    {{ group_form.description.errors }}
+                </div>
+                <button class="button" type="submit">Create study group</button>
+            </form>
+        {% else %}
+            <p class="note"><a href="{% url 'account_login' %}?next={{ request.path|urlencode }}">Sign in</a> to create a study group.</p>
+        {% endif %}
+    </section>
+{% endblock %}

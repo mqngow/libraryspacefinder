@@ -29,6 +29,7 @@ urlpatterns = [
     path('accounts/', include('allauth.urls')),
     path('spaces/', include('spaces.urls')),
     path('messages/', include('messaging.urls')),
+    path('study-groups/', include('studygroups.urls')),
 ]
 
 # Local development: serve uploaded photos from MEDIA_ROOT (S3 handles this in production).

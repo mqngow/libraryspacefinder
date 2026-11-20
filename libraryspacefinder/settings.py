@@ -80,6 +80,7 @@ INSTALLED_APPS = [
     "spaces",
     "announcements",
     "messaging",
+    "studygroups",
 ]
 
 

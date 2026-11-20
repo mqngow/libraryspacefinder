@@ -1,0 +1,125 @@
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+
+from studygroups.models import StudyGroup
+
+User = get_user_model()
+
+
+class StudyGroupTests(TestCase):
+    """Students can create, search by course code, join, and leave study groups."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.creator = User.objects.create_user(
+            username="riley", email="riley@virginia.edu", first_name="Riley"
+        )
+        cls.classmate = User.objects.create_user(
+            username="jordan", email="jordan@virginia.edu", first_name="Jordan"
+        )
+
+    def test_anonymous_can_browse_but_cannot_create_or_join(self):
+        group = StudyGroup.objects.create(
+            name="Midterm Prep",
+            course_code="CS 3240",
+            creator=self.creator,
+        )
+
+        listing = self.client.get(reverse("study_group_list"))
+        self.assertEqual(listing.status_code, 200)
+        self.assertContains(listing, "Midterm Prep")
+
+        self.assertEqual(
+            self.client.post(
+                reverse("study_group_create"),
+                {"name": "Anon Group", "course_code": "CS 3240"},
+            ).status_code,
+            302,
+        )
+        self.assertEqual(
+            self.client.post(reverse("study_group_join", args=[group.pk])).status_code,
+            302,
+        )
+        self.assertEqual(
+            self.client.post(reverse("study_group_leave", args=[group.pk])).status_code,
+            302,
+        )
+
+    def test_create_group_normalizes_course_code_and_creates_chat(self):
+        self.client.force_login(self.creator)
+        response = self.client.post(
+            reverse("study_group_create"),
+            {
+                "name": "Sprint Planning Crew",
+                "course_code": "  cs3240 ",
+                "course_name": "Software Engineering",
+                "description": "Preparing for the exam.",
+            },
+        )
+        group = StudyGroup.objects.get()
+        self.assertRedirects(response, reverse("study_group_detail", args=[group.pk]))
+        self.assertEqual(group.course_code, "CS 3240")
+        self.assertTrue(group.is_member(self.creator))
+        self.assertIsNotNone(group.conversation)
+        self.assertTrue(group.conversation.is_member(self.creator))
+
+    def test_search_filters_by_course_code_and_course_name(self):
+        StudyGroup.objects.create(
+            name="Algorithms Crew",
+            course_code="CS 3240",
+            course_name="Software Engineering",
+            creator=self.creator,
+        )
+        StudyGroup.objects.create(
+            name="Microeconomics Review",
+            course_code="ECON 2010",
+            course_name="Principles of Microeconomics",
+            creator=self.creator,
+        )
+
+        by_code = self.client.get(reverse("study_group_list"), {"course": "cs3240"})
+        self.assertContains(by_code, "Algorithms Crew")
+        self.assertNotContains(by_code, "Microeconomics Review")
+
+        by_name = self.client.get(
+            reverse("study_group_list"), {"course": "Microeconomics"}
+        )
+        self.assertContains(by_name, "Microeconomics Review")
+        self.assertNotContains(by_name, "Algorithms Crew")
+
+    def test_join_and_leave_sync_group_chat_membership(self):
+        group = StudyGroup.objects.create(
+            name="Project Group",
+            course_code="CS 3240",
+            creator=self.creator,
+        )
+        group.ensure_conversation()
+        group.add_member(self.creator)
+
+        self.client.force_login(self.classmate)
+        chat_url = reverse("conversation_detail", args=[group.conversation.pk])
+        self.assertEqual(self.client.get(chat_url).status_code, 403)
+
+        join_resp = self.client.post(reverse("study_group_join", args=[group.pk]))
+        self.assertRedirects(join_resp, reverse("study_group_detail", args=[group.pk]))
+        self.assertTrue(group.is_member(self.classmate))
+        self.assertEqual(self.client.get(chat_url).status_code, 200)
+
+        leave_resp = self.client.post(reverse("study_group_leave", args=[group.pk]))
+        self.assertRedirects(leave_resp, reverse("study_group_list"))
+        self.assertFalse(group.is_member(self.classmate))
+        self.assertEqual(self.client.get(chat_url).status_code, 403)
+
+    def test_escapes_group_name_and_description(self):
+        StudyGroup.objects.create(
+            name="<script>alert(1)</script>",
+            course_code="CS 3240",
+            description="<img src=x onerror=alert(1)>",
+            creator=self.creator,
+        )
+        response = self.client.get(reverse("study_group_list"))
+        self.assertNotContains(response, "<script>alert(1)</script>")
+        self.assertNotContains(response, "<img src=x onerror=alert(1)>")
+        self.assertContains(response, "&lt;script&gt;alert(1)&lt;/script&gt;")
+        self.assertContains(response, "&lt;img src=x onerror=alert(1)&gt;")

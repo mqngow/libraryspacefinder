@@ -1,0 +1,54 @@
+{% extends "spaces/base.html" %}
+
+{% block title %}{{ group.name }} | Study Groups{% endblock %}
+
+{% block content %}
+    <p class="back"><a href="{% url 'study_group_list' %}">Back to study groups</a></p>
+
+    <section class="panel">
+        <h2>{{ group.name }}</h2>
+        <ul class="meta">
+            <li>{{ group.course_code }}{% if group.course_name %} – {{ group.course_name }}{% endif %}</li>
+            <li>{{ members|length }} member{{ members|length|pluralize }}</li>
+        </ul>
+        {% if group.description %}
+            <p class="description">{{ group.description|linebreaksbr }}</p>
+        {% endif %}
+
+        <div class="actions">
+            {% if user.is_authenticated %}
+                {% if is_member %}
+                    {% if group.conversation %}
+                        <a class="button" href="{% url 'conversation_detail' group.conversation.pk %}">Open group chat</a>
+                    {% endif %}
+                    <form method="post" action="{% url 'study_group_leave' group.pk %}">
+                        {% csrf_token %}
+                        <button class="button-secondary" type="submit">Leave group</button>
+                    </form>
+                {% else %}
+                    <form method="post" action="{% url 'study_group_join' group.pk %}">
+                        {% csrf_token %}
+                        <button class="button" type="submit">Join group</button>
+                    </form>
+                {% endif %}
+            {% else %}
+                <a class="button" href="{% url 'account_login' %}?next={{ request.path|urlencode }}">Sign in to join</a>
+            {% endif %}
+        </div>
+    </section>
+
+    <section class="panel" style="margin-top: 16px;">
+        <h2>Members</h2>
+        <ul>
+            {% for m in members %}
+                <li>
+                    {{ m.label }}
+                    {% if m.verified %}<span class="verified">UVA verified</span>{% endif %}
+                    {% if m.user.pk == group.creator_id %} (Creator){% endif %}
+                </li>
+            {% empty %}
+                <li>No members yet.</li>
+            {% endfor %}
+        </ul>
+    </section>
+{% endblock %}
