@@ -38,6 +38,80 @@
     </section>
 
     <section class="panel" style="margin-top: 16px;">
+        <h2>Group Study Sessions</h2>
+        {% for session in group_sessions %}
+            <article class="thread">
+                <ul class="meta">
+                    <li>{{ session.get_session_type_display }}</li>
+                    <li>{{ session.starts_at|date:"M j, Y, g:i a" }}{% if session.ends_at %} – {{ session.ends_at|date:"g:i a" }}{% endif %}</li>
+                    <li>{{ session.attendee_count }} attending</li>
+                </ul>
+                <h3>{{ session.title }}</h3>
+                <p class="thread-meta">Location: {{ session.location_label }}</p>
+                {% if session.description %}
+                    <p class="description">{{ session.description|linebreaksbr }}</p>
+                {% endif %}
+                {% if user.is_authenticated %}
+                    <form method="post" action="{% url 'study_session_rsvp' session.pk %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ request.path }}">
+                        {% if session.pk in rsvped_session_ids %}
+                            <button class="button-secondary button-small" type="submit">Cancel RSVP</button>
+                        {% else %}
+                            <button class="button button-small" type="submit">RSVP</button>
+                        {% endif %}
+                    </form>
+                {% endif %}
+            </article>
+        {% empty %}
+            <p class="note">No sessions scheduled for this group yet.</p>
+        {% endfor %}
+
+        {% if is_member %}
+            <h3 class="thread-heading">Post a Session for This Group</h3>
+            <form method="post" action="{% url 'group_session_create' group.pk %}">
+                {% csrf_token %}
+                <div class="field">
+                    <label for="{{ session_form.title.id_for_label }}">{{ session_form.title.label }}</label>
+                    {{ session_form.title }}
+                    {{ session_form.title.errors }}
+                </div>
+                <div class="field">
+                    <label for="{{ session_form.session_type.id_for_label }}">{{ session_form.session_type.label }}</label>
+                    {{ session_form.session_type }}
+                    {{ session_form.session_type.errors }}
+                </div>
+                <div class="field">
+                    <label for="{{ session_form.starts_at.id_for_label }}">{{ session_form.starts_at.label }}</label>
+                    {{ session_form.starts_at }}
+                    {{ session_form.starts_at.errors }}
+                </div>
+                <div class="field">
+                    <label for="{{ session_form.ends_at.id_for_label }}">{{ session_form.ends_at.label }}</label>
+                    {{ session_form.ends_at }}
+                    {{ session_form.ends_at.errors }}
+                </div>
+                <div class="field">
+                    <label for="{{ session_form.space.id_for_label }}">Library space (optional)</label>
+                    {{ session_form.space }}
+                    {{ session_form.space.errors }}
+                </div>
+                <div class="field">
+                    <label for="{{ session_form.location_note.id_for_label }}">{{ session_form.location_note.label }}</label>
+                    {{ session_form.location_note }}
+                    {{ session_form.location_note.errors }}
+                </div>
+                <div class="field">
+                    <label for="{{ session_form.description.id_for_label }}">{{ session_form.description.label }}</label>
+                    {{ session_form.description }}
+                    {{ session_form.description.errors }}
+                </div>
+                <button class="button" type="submit">Post group session</button>
+            </form>
+        {% endif %}
+    </section>
+
+    <section class="panel" style="margin-top: 16px;">
         <h2>Members</h2>
         <ul>
             {% for m in members %}

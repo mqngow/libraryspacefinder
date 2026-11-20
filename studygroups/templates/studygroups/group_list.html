@@ -4,8 +4,8 @@
 
 {% block content %}
     <section class="panel">
-        <h2>Find Study Groups</h2>
-        <p class="lede">Search study groups by course code or keyword, join classmates, and coordinate in group chat.</p>
+        <h2>Find Study Groups &amp; Course Sessions</h2>
+        <p class="lede">Search study groups and upcoming review or project sessions by course code, keyword, or session type.</p>
 
         <form class="filters" method="get" action="{% url 'study_group_list' %}">
             <div>
@@ -16,11 +16,88 @@
                 <label for="q">Search keyword</label>
                 <input id="q" type="search" name="q" value="{{ query }}" placeholder="Group topic, project, or exam prep">
             </div>
+            <div>
+                <label for="session_type">Session type</label>
+                <select id="session_type" name="session_type">
+                    <option value="">All session types</option>
+                    {% for value, label in session_types %}
+                        <option value="{{ value }}" {% if session_type == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
             <button class="button" type="submit">Search</button>
-            {% if query or course_filter %}
+            {% if query or course_filter or session_type %}
                 <a class="button-secondary" href="{% url 'study_group_list' %}">Clear</a>
             {% endif %}
         </form>
+    </section>
+
+    {% if user.is_authenticated and my_upcoming_sessions %}
+        <section class="panel" style="margin-top: 16px;">
+            <h2>Your Upcoming Schedule (RSVPs)</h2>
+            {% for session in my_upcoming_sessions %}
+                <article class="thread">
+                    <ul class="meta">
+                        <li>{{ session.course_code }}</li>
+                        <li>{{ session.get_session_type_display }}</li>
+                        <li>{{ session.starts_at|date:"D, M j · g:i a" }}</li>
+                    </ul>
+                    <h3>{{ session.title }}</h3>
+                    <p class="thread-meta">{{ session.location_label }}</p>
+                    <form method="post" action="{% url 'study_session_rsvp' session.pk %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                        <button class="button-secondary button-small" type="submit">Cancel RSVP</button>
+                    </form>
+                </article>
+            {% endfor %}
+        </section>
+    {% endif %}
+
+    <section class="panel" style="margin-top: 16px;">
+        <h2>Upcoming Course Sessions &amp; Project Work Groups</h2>
+        <div class="cards" style="margin-top: 16px;">
+            {% for session in sessions %}
+                <article class="card" style="box-shadow: none; border: 1px solid #e5e7eb;">
+                    <h3>{{ session.title }}</h3>
+                    <ul class="meta">
+                        <li>{{ session.course_code }}{% if session.course_name %} – {{ session.course_name }}{% endif %}</li>
+                        <li>{{ session.get_session_type_display }}</li>
+                        <li>{{ session.starts_at|date:"M j, Y, g:i a" }}{% if session.ends_at %} – {{ session.ends_at|date:"g:i a" }}{% endif %}</li>
+                        <li>{{ session.attendee_count }} attending</li>
+                    </ul>
+                    <p class="thread-meta">
+                        Location:
+                        {% if session.space %}
+                            <a href="{% url 'space_detail' session.space.pk %}">{{ session.location_label }}</a>
+                        {% else %}
+                            {{ session.location_label }}
+                        {% endif %}
+                        {% if session.group %} · Group: <a href="{% url 'study_group_detail' session.group.pk %}">{{ session.group.name }}</a>{% endif %}
+                    </p>
+                    {% if session.description %}
+                        <p class="description">{{ session.description|linebreaksbr }}</p>
+                    {% endif %}
+                    <div class="actions">
+                        {% if user.is_authenticated %}
+                            <form method="post" action="{% url 'study_session_rsvp' session.pk %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                {% if session.pk in rsvped_session_ids %}
+                                    <button class="button-secondary" type="submit">Cancel RSVP</button>
+                                {% else %}
+                                    <button class="button" type="submit">RSVP</button>
+                                {% endif %}
+                            </form>
+                        {% else %}
+                            <a class="button-secondary" href="{% url 'account_login' %}?next={{ request.path|urlencode }}">Sign in to RSVP</a>
+                        {% endif %}
+                    </div>
+                </article>
+            {% empty %}
+                <p class="note">No upcoming study sessions match your search.</p>
+            {% endfor %}
+        </div>
     </section>
 
     <section class="panel" style="margin-top: 16px;">
@@ -61,6 +138,63 @@
                 <p class="note">No study groups match your search.</p>
             {% endfor %}
         </div>
+    </section>
+
+    <section class="panel" style="margin-top: 16px;">
+        <h2>Post a Study Session</h2>
+        {% if user.is_authenticated %}
+            <form method="post" action="{% url 'study_session_create' %}">
+                {% csrf_token %}
+                <div class="field">
+                    <label for="{{ session_form.title.id_for_label }}">{{ session_form.title.label }}</label>
+                    {{ session_form.title }}
+                    {{ session_form.title.errors }}
+                </div>
+                <div class="field">
+                    <label for="{{ session_form.course_code.id_for_label }}">{{ session_form.course_code.label }}</label>
+                    {{ session_form.course_code }}
+                    {{ session_form.course_code.errors }}
+                </div>
+                <div class="field">
+                    <label for="{{ session_form.course_name.id_for_label }}">{{ session_form.course_name.label }}</label>
+                    {{ session_form.course_name }}
+                    {{ session_form.course_name.errors }}
+                </div>
+                <div class="field">
+                    <label for="{{ session_form.session_type.id_for_label }}">{{ session_form.session_type.label }}</label>
+                    {{ session_form.session_type }}
+                    {{ session_form.session_type.errors }}
+                </div>
+                <div class="field">
+                    <label for="{{ session_form.starts_at.id_for_label }}">{{ session_form.starts_at.label }}</label>
+                    {{ session_form.starts_at }}
+                    {{ session_form.starts_at.errors }}
+                </div>
+                <div class="field">
+                    <label for="{{ session_form.ends_at.id_for_label }}">{{ session_form.ends_at.label }}</label>
+                    {{ session_form.ends_at }}
+                    {{ session_form.ends_at.errors }}
+                </div>
+                <div class="field">
+                    <label for="{{ session_form.space.id_for_label }}">Library space (optional)</label>
+                    {{ session_form.space }}
+                    {{ session_form.space.errors }}
+                </div>
+                <div class="field">
+                    <label for="{{ session_form.location_note.id_for_label }}">{{ session_form.location_note.label }}</label>
+                    {{ session_form.location_note }}
+                    {{ session_form.location_note.errors }}
+                </div>
+                <div class="field">
+                    <label for="{{ session_form.description.id_for_label }}">{{ session_form.description.label }}</label>
+                    {{ session_form.description }}
+                    {{ session_form.description.errors }}
+                </div>
+                <button class="button" type="submit">Post study session</button>
+            </form>
+        {% else %}
+            <p class="note"><a href="{% url 'account_login' %}?next={{ request.path|urlencode }}">Sign in</a> to post a study session.</p>
+        {% endif %}
     </section>
 
     <section class="panel" style="margin-top: 16px;">

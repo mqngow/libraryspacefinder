@@ -73,3 +73,79 @@ class StudyGroup(models.Model):
         self.members.remove(user)
         if self.conversation_id:
             self.conversation.members.remove(user)
+
+
+class StudySession(models.Model):
+    """A scheduled review session, project work group, or study meetup."""
+
+    class SessionType(models.TextChoices):
+        REVIEW = "review", "Review session"
+        PROJECT = "project", "Project work group"
+        EXAM_PREP = "exam_prep", "Exam prep"
+        PROBLEM_SET = "problem_set", "Problem sets"
+        GENERAL = "general", "General study"
+
+    group = models.ForeignKey(
+        StudyGroup,
+        on_delete=models.CASCADE,
+        related_name="sessions",
+        null=True,
+        blank=True,
+    )
+    title = models.CharField("Session title", max_length=200)
+    course_code = models.CharField("Course code", max_length=32)
+    course_name = models.CharField("Course name", max_length=200, blank=True)
+    session_type = models.CharField(
+        "Session type",
+        max_length=32,
+        choices=SessionType.choices,
+        default=SessionType.REVIEW,
+    )
+    starts_at = models.DateTimeField("Starts at")
+    ends_at = models.DateTimeField("Ends at", null=True, blank=True)
+    space = models.ForeignKey(
+        "spaces.Space",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="study_sessions",
+    )
+    location_note = models.CharField(
+        "Location note (optional)", max_length=200, blank=True
+    )
+    description = models.TextField(max_length=2000, blank=True)
+    host = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="hosted_study_sessions",
+    )
+    attendees = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        related_name="rsvped_study_sessions",
+        blank=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["starts_at", "pk"]
+
+    def __str__(self):
+        return f"{self.course_code}: {self.title}"
+
+    def save(self, *args, **kwargs):
+        if not self.course_code and self.group_id:
+            self.course_code = self.group.course_code
+        if not self.course_name and self.group_id:
+            self.course_name = self.group.course_name
+        self.course_code = normalize_course_code(self.course_code)
+        super().save(*args, **kwargs)
+
+    def has_rsvp(self, user):
+        return user.is_authenticated and self.attendees.filter(pk=user.pk).exists()
+
+    @property
+    def location_label(self):
+        if self.space_id:
+            base = f"{self.space.library.name} – {self.space.name}"
+            return f"{base} ({self.location_note})" if self.location_note else base
+        return self.location_note or "Location TBD"
