@@ -126,6 +126,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "announcements.context_processors.announcements",
                 "accounts.context_processors.karma",
+                "accounts.context_processors.site_verification",
             ],
         },
     },
@@ -325,3 +326,7 @@ SOCIALACCOUNT_PROVIDERS = {
         "SCOPE": ["profile", "email"],
     }
 }
+
+# Optional Google Search Console HTML meta-tag verification token.
+# Set as a Heroku Config Var (the `content` value only) when requesting a Safe Browsing review.
+GOOGLE_SITE_VERIFICATION = os.environ.get("GOOGLE_SITE_VERIFICATION", "").strip()

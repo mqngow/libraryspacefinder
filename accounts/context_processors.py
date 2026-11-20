@@ -1,3 +1,5 @@
+from django.conf import settings
+
 from .karma import leaderboard, summary
 
 
@@ -11,3 +13,11 @@ def karma(request):
     else:
         karma_summary = summary(user)
     return {"karma": karma_summary, "leaderboard": leaderboard()}
+
+
+def site_verification(request):
+    return {
+        "google_site_verification": getattr(
+            settings, "GOOGLE_SITE_VERIFICATION", ""
+        )
+    }

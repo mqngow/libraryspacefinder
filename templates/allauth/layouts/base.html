@@ -2,4 +2,9 @@
 {# Overrides allauth's unstyled layout so all login pages (cancelled, error, sign in, etc.) use the site design. #}
 {% block title %}{% block head_title %}{% endblock head_title %}{% endblock title %}
 {% block main_class %}panel{% endblock %}
+{% block before_content %}
+<div class="auth-notice" role="note">
+    <strong>Unofficial Student Project:</strong> Library Space Finder is a UVA CS 3240 class project and is <strong>not</strong> an official University of Virginia or UVA Library site. Sign in with Google or use a separate password created only for this app — do <strong>not</strong> enter your UVA NetBadge password.
+</div>
+{% endblock before_content %}
 {% block content %}{% endblock content %}
