@@ -22,6 +22,9 @@ from .models import (
 
 User = get_user_model()
 
+VALID_LIST_TABS = {"groups", "sessions", "partners", "schedule"}
+VALID_DETAIL_TABS = {"sessions", "members"}
+
 
 def _course_query_filter(term, text_fields=()):
     query = Q(course_code__icontains=term) | Q(course_name__icontains=term)
@@ -61,7 +64,7 @@ def _invite_matching_peers(request, session):
 
 
 def _render_group_list(
-    request, group_form=None, session_form=None, partner_form=None
+    request, group_form=None, session_form=None, partner_form=None, open_modal=""
 ):
     q = request.GET.get("q", "").strip()
     course = request.GET.get("course", "").strip()
@@ -78,6 +81,7 @@ def _render_group_list(
         groups = groups.filter(
             _course_query_filter(q, text_fields=("name", "description"))
         )
+    groups = list(groups)
 
     now = timezone.now()
     sessions = (
@@ -93,6 +97,7 @@ def _render_group_list(
         )
     if session_type:
         sessions = sessions.filter(session_type=session_type)
+    sessions = list(sessions)
 
     partner_qs = (
         StudyPartnerListing.objects.filter(is_active=True)
@@ -153,6 +158,19 @@ def _render_group_list(
         my_groups = []
         my_sessions = []
 
+    pending_invite_count = sum(
+        1
+        for inv in received_invitations
+        if inv.status == StudyInvitation.Status.PENDING
+    )
+    schedule_badge_count = len(my_upcoming_sessions) + pending_invite_count
+
+    active_tab = request.GET.get("tab", "").strip()
+    if active_tab not in VALID_LIST_TABS:
+        active_tab = "sessions" if session_type else "groups"
+    if active_tab == "schedule" and not request.user.is_authenticated:
+        active_tab = "groups"
+
     return render(
         request,
         "studygroups/group_list.html",
@@ -170,8 +188,12 @@ def _render_group_list(
             "my_partner_listings": my_partner_listings,
             "received_invitations": received_invitations,
             "sent_invitations": sent_invitations,
+            "pending_invite_count": pending_invite_count,
+            "schedule_badge_count": schedule_badge_count,
             "my_groups": my_groups,
             "my_sessions": my_sessions,
+            "active_tab": active_tab,
+            "open_modal": open_modal,
             "group_form": group_form or StudyGroupForm(),
             "session_form": session_form or StudySessionForm(),
             "partner_form": partner_form or StudyPartnerListingForm(),
@@ -196,10 +218,10 @@ def group_create(request):
         group.add_member(request.user)
         messages.success(request, f"Created study group {group.name}.")
         return redirect("study_group_detail", pk=group.pk)
-    return _render_group_list(request, group_form=form)
+    return _render_group_list(request, group_form=form, open_modal="create-group")
 
 
-def _render_group_detail(request, group, session_form=None):
+def _render_group_detail(request, group, session_form=None, open_modal=""):
     members = [
         {
             "user": u,
@@ -218,6 +240,10 @@ def _render_group_detail(request, group, session_form=None):
         if request.user.is_authenticated
         else set()
     )
+    active_tab = request.GET.get("tab", "sessions").strip()
+    if active_tab not in VALID_DETAIL_TABS:
+        active_tab = "sessions"
+
     return render(
         request,
         "studygroups/group_detail.html",
@@ -227,6 +253,8 @@ def _render_group_detail(request, group, session_form=None):
             "is_member": group.is_member(request.user),
             "group_sessions": group_sessions,
             "rsvped_session_ids": rsvped_session_ids,
+            "active_tab": active_tab,
+            "open_modal": open_modal,
             "session_form": session_form or StudySessionForm(group=group),
         },
     )
@@ -281,7 +309,7 @@ def session_create(request):
         else:
             messages.success(request, f"Posted study session {session.title}.")
         return redirect("study_group_list")
-    return _render_group_list(request, session_form=form)
+    return _render_group_list(request, session_form=form, open_modal="post-session")
 
 
 @login_required
@@ -314,7 +342,9 @@ def group_session_create(request, pk):
         else:
             messages.success(request, f"Posted group session {session.title}.")
         return redirect("study_group_detail", pk=group.pk)
-    return _render_group_detail(request, group, session_form=form)
+    return _render_group_detail(
+        request, group, session_form=form, open_modal="group-session"
+    )
 
 
 @login_required
@@ -353,7 +383,7 @@ def partner_listing_save(request):
             f"Listed yourself as looking for a {listing.course_code} study partner.",
         )
         return redirect("study_group_list")
-    return _render_group_list(request, partner_form=form)
+    return _render_group_list(request, partner_form=form, open_modal="add-partner")
 
 
 @login_required

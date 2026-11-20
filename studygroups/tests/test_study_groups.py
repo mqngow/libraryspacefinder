@@ -123,3 +123,28 @@ class StudyGroupTests(TestCase):
         self.assertNotContains(response, "<img src=x onerror=alert(1)>")
         self.assertContains(response, "&lt;script&gt;alert(1)&lt;/script&gt;")
         self.assertContains(response, "&lt;img src=x onerror=alert(1)&gt;")
+
+    def test_tabbed_layout_and_tab_query_param(self):
+        response = self.client.get(reverse("study_group_list"), {"tab": "sessions"})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'role="tablist"')
+        self.assertContains(
+            response,
+            'data-tab="sessions"',
+        )
+        self.assertContains(
+            response,
+            '<div id="tab-sessions" role="tabpanel" class="tab-panel active">',
+        )
+
+    def test_invalid_group_create_reopens_modal(self):
+        self.client.force_login(self.creator)
+        response = self.client.post(
+            reverse("study_group_create"),
+            {"name": "   ", "course_code": "CS 3240"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            '<div id="modal-create-group" class="modal-backdrop open"',
+        )
