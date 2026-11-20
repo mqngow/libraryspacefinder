@@ -2,7 +2,12 @@ from django import forms
 
 from spaces.models import Space
 
-from .models import StudyGroup, StudySession, normalize_course_code
+from .models import (
+    StudyGroup,
+    StudyPartnerListing,
+    StudySession,
+    normalize_course_code,
+)
 
 DATETIME_FORMATS = ["%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M", "%Y-%m-%d %H:%M:%S"]
 
@@ -66,6 +71,11 @@ class StudySessionForm(forms.ModelForm):
             attrs={"class": "input", "type": "datetime-local"},
             format="%Y-%m-%dT%H:%M",
         ),
+    )
+    invite_peers = forms.BooleanField(
+        required=False,
+        initial=True,
+        label="Send in-app invitations to classmates looking for study partners in this course",
     )
 
     class Meta:
@@ -151,3 +161,35 @@ class StudySessionForm(forms.ModelForm):
         if starts_at and ends_at and ends_at <= starts_at:
             self.add_error("ends_at", "End time must be after start time.")
         return cleaned
+
+
+class StudyPartnerListingForm(forms.ModelForm):
+    class Meta:
+        model = StudyPartnerListing
+        fields = ["course_code", "course_name", "focus"]
+        widgets = {
+            "course_code": forms.TextInput(
+                attrs={"class": "input", "placeholder": "e.g. ECON 2010"}
+            ),
+            "course_name": forms.TextInput(
+                attrs={"class": "input", "placeholder": "e.g. Microeconomics"}
+            ),
+            "focus": forms.TextInput(
+                attrs={
+                    "class": "input",
+                    "placeholder": "e.g. Problem sets and midterm prep",
+                }
+            ),
+        }
+
+    def clean_course_code(self):
+        code = normalize_course_code(self.cleaned_data["course_code"])
+        if not code:
+            raise forms.ValidationError("Enter a course code (e.g. ECON 2010).")
+        return code
+
+    def clean_course_name(self):
+        return self.cleaned_data["course_name"].strip()
+
+    def clean_focus(self):
+        return self.cleaned_data["focus"].strip()

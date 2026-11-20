@@ -3,7 +3,7 @@ import re
 from django.conf import settings
 from django.db import models
 
-from messaging.models import Conversation
+from messaging.models import Conversation, DirectMessage
 
 
 def normalize_course_code(raw):
@@ -149,3 +149,151 @@ class StudySession(models.Model):
             base = f"{self.space.library.name} – {self.space.name}"
             return f"{base} ({self.location_note})" if self.location_note else base
         return self.location_note or "Location TBD"
+
+
+class StudyPartnerListing(models.Model):
+    """A student's active listing indicating they want study partners for a course."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="partner_listings",
+    )
+    course_code = models.CharField("Course code", max_length=32)
+    course_name = models.CharField("Course name", max_length=200, blank=True)
+    focus = models.CharField(
+        "Study focus (optional)", max_length=200, blank=True
+    )
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "course_code"],
+                name="unique_partner_listing_per_course",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.user} – {self.course_code}"
+
+    def save(self, *args, **kwargs):
+        self.course_code = normalize_course_code(self.course_code)
+        super().save(*args, **kwargs)
+
+
+class StudyInvitation(models.Model):
+    """An in-app invitation to study together or join a course group/session."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        ACCEPTED = "accepted", "Accepted"
+        DECLINED = "declined", "Declined"
+
+    sender = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="sent_study_invitations",
+    )
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="received_study_invitations",
+    )
+    course_code = models.CharField("Course code", max_length=32)
+    group = models.ForeignKey(
+        StudyGroup,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="invitations",
+    )
+    session = models.ForeignKey(
+        StudySession,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="invitations",
+    )
+    conversation = models.ForeignKey(
+        "messaging.Conversation",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="study_invitations",
+    )
+    message = models.TextField(max_length=1000, blank=True)
+    status = models.CharField(
+        max_length=16,
+        choices=Status.choices,
+        default=Status.PENDING,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self):
+        return f"Invite from {self.sender} to {self.recipient} ({self.course_code})"
+
+    def save(self, *args, **kwargs):
+        self.course_code = normalize_course_code(self.course_code)
+        super().save(*args, **kwargs)
+
+
+def send_study_invitation(
+    sender, recipient, course_code, group=None, session=None, message=""
+):
+    """Create a StudyInvitation and open a private DM thread to coordinate details."""
+    if sender.pk == recipient.pk:
+        return None
+
+    code = normalize_course_code(course_code)
+    existing = StudyInvitation.objects.filter(
+        sender=sender,
+        recipient=recipient,
+        course_code=code,
+        group=group,
+        session=session,
+        status=StudyInvitation.Status.PENDING,
+    ).first()
+    if existing is not None:
+        return existing
+
+    clean_note = (message or "").strip()
+    if session is not None:
+        conv_title = f"Study Invite ({code}): {session.title}"[:200]
+        when_str = session.starts_at.strftime("%b %d, %Y %I:%M %p")
+        dm_body = (
+            f"You're invited to a {code} study session: {session.title} "
+            f"({when_str}, {session.location_label})."
+        )
+    elif group is not None:
+        conv_title = f"Study Invite ({code}): {group.name}"[:200]
+        dm_body = f"You're invited to join the {code} study group: {group.name}."
+    else:
+        conv_title = f"Study Partner Invite ({code})"[:200]
+        dm_body = f"Hi! Would you like to coordinate a {code} study session together?"
+
+    if clean_note:
+        dm_body = f"{dm_body}\n\n{clean_note}"
+
+    conversation = Conversation.objects.create(title=conv_title)
+    conversation.members.add(sender, recipient)
+    DirectMessage.objects.create(
+        conversation=conversation,
+        sender=sender,
+        body=dm_body,
+    )
+
+    return StudyInvitation.objects.create(
+        sender=sender,
+        recipient=recipient,
+        course_code=code,
+        group=group,
+        session=session,
+        conversation=conversation,
+        message=clean_note,
+    )

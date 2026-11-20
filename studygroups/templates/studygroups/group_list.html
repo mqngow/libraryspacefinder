@@ -4,8 +4,8 @@
 
 {% block content %}
     <section class="panel">
-        <h2>Find Study Groups &amp; Course Sessions</h2>
-        <p class="lede">Search study groups and upcoming review or project sessions by course code, keyword, or session type.</p>
+        <h2>Find Study Groups, Sessions &amp; Study Partners</h2>
+        <p class="lede">Filter by course code or name (e.g. CS 3240, ECON 2010) to find classmates, RSVP to review or project sessions, and join study groups.</p>
 
         <form class="filters" method="get" action="{% url 'study_group_list' %}">
             <div>
@@ -32,6 +32,55 @@
         </form>
     </section>
 
+    {% if user.is_authenticated and received_invitations or user.is_authenticated and sent_invitations %}
+        <section class="panel" style="margin-top: 16px;">
+            <h2>Study Invitations</h2>
+            {% for inv in received_invitations %}
+                <article class="thread">
+                    <ul class="meta">
+                        <li>{{ inv.course_code }}</li>
+                        <li>{{ inv.get_status_display }}</li>
+                    </ul>
+                    <p class="thread-meta">From <strong>{{ inv.sender_label }}</strong> · {{ inv.created_at|date:"M j, Y, g:i a" }}</p>
+                    {% if inv.session %}
+                        <p>Session: <strong>{{ inv.session.title }}</strong> ({{ inv.session.starts_at|date:"M j, g:i a" }})</p>
+                    {% elif inv.group %}
+                        <p>Group: <a href="{% url 'study_group_detail' inv.group.pk %}">{{ inv.group.name }}</a></p>
+                    {% endif %}
+                    {% if inv.message %}
+                        <p class="description">{{ inv.message|linebreaksbr }}</p>
+                    {% endif %}
+                    <div class="actions">
+                        {% if inv.status == "pending" %}
+                            <form method="post" action="{% url 'study_invitation_respond' inv.pk %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="accept">
+                                <button class="button button-small" type="submit">Accept</button>
+                            </form>
+                            <form method="post" action="{% url 'study_invitation_respond' inv.pk %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="decline">
+                                <button class="button-secondary button-small" type="submit">Decline</button>
+                            </form>
+                        {% endif %}
+                        {% if inv.conversation %}
+                            <a class="button-secondary button-small" href="{% url 'conversation_detail' inv.conversation.pk %}">Open chat</a>
+                        {% endif %}
+                    </div>
+                </article>
+            {% endfor %}
+            {% if sent_invitations %}
+                <h3 class="thread-heading">Sent Invitations</h3>
+                {% for inv in sent_invitations %}
+                    <p class="thread-meta">
+                        To {{ inv.recipient_label }} ({{ inv.course_code }}) — {{ inv.get_status_display }}
+                        {% if inv.conversation %} · <a href="{% url 'conversation_detail' inv.conversation.pk %}">Open chat</a>{% endif %}
+                    </p>
+                {% endfor %}
+            {% endif %}
+        </section>
+    {% endif %}
+
     {% if user.is_authenticated and my_upcoming_sessions %}
         <section class="panel" style="margin-top: 16px;">
             <h2>Your Upcoming Schedule (RSVPs)</h2>
@@ -53,6 +102,55 @@
             {% endfor %}
         </section>
     {% endif %}
+
+    <section class="panel" style="margin-top: 16px;">
+        <h2>Classmates Looking for Study Partners</h2>
+        <div class="cards" style="margin-top: 16px;">
+            {% for listing in partner_listings %}
+                <article class="card" style="box-shadow: none; border: 1px solid #e5e7eb;">
+                    <h3>
+                        {{ listing.display_label }}
+                        {% if listing.is_verified %}<span class="verified">UVA verified</span>{% endif %}
+                    </h3>
+                    <ul class="meta">
+                        <li>{{ listing.course_code }}{% if listing.course_name %} – {{ listing.course_name }}{% endif %}</li>
+                    </ul>
+                    {% if listing.focus %}
+                        <p class="description">Focus: {{ listing.focus }}</p>
+                    {% endif %}
+                    {% if user.is_authenticated %}
+                        <form class="actions" method="post" action="{% url 'study_invitation_send' %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="recipient_id" value="{{ listing.user.pk }}">
+                            <input type="hidden" name="course_code" value="{{ listing.course_code }}">
+                            {% if my_groups %}
+                                <select class="input" name="group_id" aria-label="Optional group" style="width: auto;">
+                                    <option value="">1-on-1 study meetup</option>
+                                    {% for g in my_groups %}
+                                        <option value="{{ g.pk }}">Group: {{ g.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            {% endif %}
+                            {% if my_sessions %}
+                                <select class="input" name="session_id" aria-label="Optional session" style="width: auto;">
+                                    <option value="">No specific session</option>
+                                    {% for s in my_sessions %}
+                                        <option value="{{ s.pk }}">Session: {{ s.title }}</option>
+                                    {% endfor %}
+                                </select>
+                            {% endif %}
+                            <input class="input" type="text" name="message" placeholder="Optional note (time/place)..." style="flex: 1 1 200px;">
+                            <button class="button" type="submit">Send invitation</button>
+                        </form>
+                    {% else %}
+                        <p class="note" style="margin-top: 10px;"><a href="{% url 'account_login' %}?next={{ request.path|urlencode }}">Sign in</a> to send an invitation.</p>
+                    {% endif %}
+                </article>
+            {% empty %}
+                <p class="note">No classmates currently listed for this filter.</p>
+            {% endfor %}
+        </div>
+    </section>
 
     <section class="panel" style="margin-top: 16px;">
         <h2>Upcoming Course Sessions &amp; Project Work Groups</h2>
@@ -141,6 +239,44 @@
     </section>
 
     <section class="panel" style="margin-top: 16px;">
+        <h2>Looking for a Study Partner? Add Your Course</h2>
+        {% if user.is_authenticated %}
+            {% if my_partner_listings %}
+                <p class="lede">Your active partner tags:</p>
+                <div class="actions" style="margin-bottom: 18px;">
+                    {% for item in my_partner_listings %}
+                        <form method="post" action="{% url 'partner_listing_remove' item.pk %}">
+                            {% csrf_token %}
+                            <button class="button-secondary button-small" type="submit">Remove {{ item.course_code }}</button>
+                        </form>
+                    {% endfor %}
+                </div>
+            {% endif %}
+            <form method="post" action="{% url 'partner_listing_save' %}">
+                {% csrf_token %}
+                <div class="field">
+                    <label for="{{ partner_form.course_code.id_for_label }}">{{ partner_form.course_code.label }}</label>
+                    {{ partner_form.course_code }}
+                    {{ partner_form.course_code.errors }}
+                </div>
+                <div class="field">
+                    <label for="{{ partner_form.course_name.id_for_label }}">{{ partner_form.course_name.label }}</label>
+                    {{ partner_form.course_name }}
+                    {{ partner_form.course_name.errors }}
+                </div>
+                <div class="field">
+                    <label for="{{ partner_form.focus.id_for_label }}">{{ partner_form.focus.label }}</label>
+                    {{ partner_form.focus }}
+                    {{ partner_form.focus.errors }}
+                </div>
+                <button class="button" type="submit">List my course</button>
+            </form>
+        {% else %}
+            <p class="note"><a href="{% url 'account_login' %}?next={{ request.path|urlencode }}">Sign in</a> to list your courses and connect with study partners.</p>
+        {% endif %}
+    </section>
+
+    <section class="panel" style="margin-top: 16px;">
         <h2>Post a Study Session</h2>
         {% if user.is_authenticated %}
             <form method="post" action="{% url 'study_session_create' %}">
@@ -189,6 +325,11 @@
                     <label for="{{ session_form.description.id_for_label }}">{{ session_form.description.label }}</label>
                     {{ session_form.description }}
                     {{ session_form.description.errors }}
+                </div>
+                <div class="field">
+                    <label>
+                        {{ session_form.invite_peers }} {{ session_form.invite_peers.label }}
+                    </label>
                 </div>
                 <button class="button" type="submit">Post study session</button>
             </form>

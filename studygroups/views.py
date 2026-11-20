@@ -1,6 +1,8 @@
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q
+from django.http import HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -8,8 +10,17 @@ from django.views.decorators.http import require_POST
 from accounts.models import is_uva_verified
 from spaces.models import display_name
 
-from .forms import StudyGroupForm, StudySessionForm
-from .models import StudyGroup, StudySession, normalize_course_code
+from .forms import StudyGroupForm, StudyPartnerListingForm, StudySessionForm
+from .models import (
+    StudyGroup,
+    StudyInvitation,
+    StudyPartnerListing,
+    StudySession,
+    normalize_course_code,
+    send_study_invitation,
+)
+
+User = get_user_model()
 
 
 def _course_query_filter(term, text_fields=()):
@@ -22,7 +33,36 @@ def _course_query_filter(term, text_fields=()):
     return query
 
 
-def _render_group_list(request, group_form=None, session_form=None):
+def _invite_matching_peers(request, session):
+    """Send in-app invitations to classmates looking for study partners in the same course."""
+    listings = (
+        StudyPartnerListing.objects.filter(
+            is_active=True, course_code=session.course_code
+        )
+        .exclude(user=request.user)
+        .select_related("user")
+    )
+    invited = 0
+    seen_user_ids = set()
+    for listing in listings:
+        if listing.user_id in seen_user_ids:
+            continue
+        seen_user_ids.add(listing.user_id)
+        inv = send_study_invitation(
+            sender=request.user,
+            recipient=listing.user,
+            course_code=session.course_code,
+            group=session.group,
+            session=session,
+        )
+        if inv is not None:
+            invited += 1
+    return invited
+
+
+def _render_group_list(
+    request, group_form=None, session_form=None, partner_form=None
+):
     q = request.GET.get("q", "").strip()
     course = request.GET.get("course", "").strip()
     session_type = request.GET.get("session_type", "").strip()
@@ -54,6 +94,24 @@ def _render_group_list(request, group_form=None, session_form=None):
     if session_type:
         sessions = sessions.filter(session_type=session_type)
 
+    partner_qs = (
+        StudyPartnerListing.objects.filter(is_active=True)
+        .select_related("user")
+        .prefetch_related("user__emailaddress_set")
+    )
+    if request.user.is_authenticated:
+        partner_qs = partner_qs.exclude(user=request.user)
+    if course:
+        partner_qs = partner_qs.filter(_course_query_filter(course))
+    if q:
+        partner_qs = partner_qs.filter(
+            _course_query_filter(q, text_fields=("focus",))
+        )
+    partner_listings = list(partner_qs)
+    for listing in partner_listings:
+        listing.display_label = display_name(listing.user)
+        listing.is_verified = is_uva_verified(listing.user)
+
     if request.user.is_authenticated:
         member_group_ids = set(request.user.study_groups.values_list("pk", flat=True))
         rsvped_session_ids = set(
@@ -64,10 +122,36 @@ def _render_group_list(request, group_form=None, session_form=None):
             .select_related("host", "group", "space__library")
             .order_by("starts_at", "pk")
         )
+        my_partner_listings = list(
+            request.user.partner_listings.filter(is_active=True)
+        )
+        received_invitations = list(
+            request.user.received_study_invitations.select_related(
+                "sender", "group", "session", "conversation"
+            )
+        )
+        for inv in received_invitations:
+            inv.sender_label = display_name(inv.sender)
+        sent_invitations = list(
+            request.user.sent_study_invitations.select_related(
+                "recipient", "group", "session", "conversation"
+            )[:10]
+        )
+        for inv in sent_invitations:
+            inv.recipient_label = display_name(inv.recipient)
+        my_groups = list(request.user.study_groups.all())
+        my_sessions = list(
+            request.user.hosted_study_sessions.filter(starts_at__gte=now)
+        )
     else:
         member_group_ids = set()
         rsvped_session_ids = set()
         my_upcoming_sessions = []
+        my_partner_listings = []
+        received_invitations = []
+        sent_invitations = []
+        my_groups = []
+        my_sessions = []
 
     return render(
         request,
@@ -75,6 +159,7 @@ def _render_group_list(request, group_form=None, session_form=None):
         {
             "groups": groups,
             "sessions": sessions,
+            "partner_listings": partner_listings,
             "query": q,
             "course_filter": course,
             "session_type": session_type,
@@ -82,14 +167,20 @@ def _render_group_list(request, group_form=None, session_form=None):
             "member_group_ids": member_group_ids,
             "rsvped_session_ids": rsvped_session_ids,
             "my_upcoming_sessions": my_upcoming_sessions,
+            "my_partner_listings": my_partner_listings,
+            "received_invitations": received_invitations,
+            "sent_invitations": sent_invitations,
+            "my_groups": my_groups,
+            "my_sessions": my_sessions,
             "group_form": group_form or StudyGroupForm(),
             "session_form": session_form or StudySessionForm(),
+            "partner_form": partner_form or StudyPartnerListingForm(),
         },
     )
 
 
 def group_list(request):
-    """Browse and search course-specific study groups and sessions."""
+    """Browse and search course-specific study groups, sessions, and peers."""
     return _render_group_list(request)
 
 
@@ -179,7 +270,16 @@ def session_create(request):
         session.host = request.user
         session.save()
         session.attendees.add(request.user)
-        messages.success(request, f"Posted study session {session.title}.")
+        invited = 0
+        if form.cleaned_data.get("invite_peers"):
+            invited = _invite_matching_peers(request, session)
+        if invited:
+            messages.success(
+                request,
+                f"Posted study session {session.title} and invited {invited} classmate(s).",
+            )
+        else:
+            messages.success(request, f"Posted study session {session.title}.")
         return redirect("study_group_list")
     return _render_group_list(request, session_form=form)
 
@@ -203,7 +303,16 @@ def group_session_create(request, pk):
         session.host = request.user
         session.save()
         session.attendees.add(request.user)
-        messages.success(request, f"Posted group session {session.title}.")
+        invited = 0
+        if form.cleaned_data.get("invite_peers"):
+            invited = _invite_matching_peers(request, session)
+        if invited:
+            messages.success(
+                request,
+                f"Posted group session {session.title} and invited {invited} classmate(s).",
+            )
+        else:
+            messages.success(request, f"Posted group session {session.title}.")
         return redirect("study_group_detail", pk=group.pk)
     return _render_group_detail(request, group, session_form=form)
 
@@ -222,4 +331,98 @@ def session_rsvp(request, pk):
     next_url = request.POST.get("next", "")
     if next_url.startswith("/study-groups/"):
         return redirect(next_url)
+    return redirect("study_group_list")
+
+
+@login_required
+@require_POST
+def partner_listing_save(request):
+    form = StudyPartnerListingForm(request.POST)
+    if form.is_valid():
+        listing, _ = StudyPartnerListing.objects.update_or_create(
+            user=request.user,
+            course_code=form.cleaned_data["course_code"],
+            defaults={
+                "course_name": form.cleaned_data["course_name"],
+                "focus": form.cleaned_data["focus"],
+                "is_active": True,
+            },
+        )
+        messages.success(
+            request,
+            f"Listed yourself as looking for a {listing.course_code} study partner.",
+        )
+        return redirect("study_group_list")
+    return _render_group_list(request, partner_form=form)
+
+
+@login_required
+@require_POST
+def partner_listing_remove(request, pk):
+    listing = get_object_or_404(StudyPartnerListing, pk=pk)
+    if listing.user_id != request.user.pk:
+        return render(request, "spaces/forbidden.html", status=403)
+    code = listing.course_code
+    listing.delete()
+    messages.success(request, f"Removed {code} partner listing.")
+    return redirect("study_group_list")
+
+
+@login_required
+@require_POST
+def invitation_send(request):
+    raw_recipient = request.POST.get("recipient_id", "").strip()
+    try:
+        recipient_pk = int(raw_recipient)
+    except ValueError:
+        return HttpResponseBadRequest("Choose a valid classmate to invite.")
+    recipient = User.objects.filter(pk=recipient_pk).first()
+    if recipient is None or recipient.pk == request.user.pk:
+        return HttpResponseBadRequest("Choose a valid classmate to invite.")
+
+    course_code = normalize_course_code(request.POST.get("course_code", ""))
+    if not course_code:
+        return HttpResponseBadRequest("Course code is required.")
+
+    group_id = request.POST.get("group_id", "").strip()
+    session_id = request.POST.get("session_id", "").strip()
+    group = get_object_or_404(StudyGroup, pk=group_id) if group_id else None
+    session = get_object_or_404(StudySession, pk=session_id) if session_id else None
+
+    send_study_invitation(
+        sender=request.user,
+        recipient=recipient,
+        course_code=course_code,
+        group=group,
+        session=session,
+        message=request.POST.get("message", ""),
+    )
+    messages.success(request, f"Sent study invitation to {display_name(recipient)}.")
+    return redirect("study_group_list")
+
+
+@login_required
+@require_POST
+def invitation_respond(request, pk):
+    invitation = get_object_or_404(StudyInvitation, pk=pk)
+    if invitation.recipient_id != request.user.pk:
+        return render(request, "spaces/forbidden.html", status=403)
+
+    action = request.POST.get("action", "")
+    if action == "accept":
+        invitation.status = StudyInvitation.Status.ACCEPTED
+        invitation.save(update_fields=["status"])
+        if invitation.group is not None:
+            invitation.group.ensure_conversation()
+            invitation.group.add_member(request.user)
+        if invitation.session is not None:
+            invitation.session.attendees.add(request.user)
+        messages.success(request, "Invitation accepted.")
+    elif action == "decline":
+        invitation.status = StudyInvitation.Status.DECLINED
+        invitation.save(update_fields=["status"])
+        messages.success(request, "Invitation declined.")
+    else:
+        return HttpResponseBadRequest("Unknown invitation action.")
+
     return redirect("study_group_list")
