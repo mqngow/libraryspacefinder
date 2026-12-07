@@ -2,6 +2,15 @@
 
 {% block title %}Manage spaces{% endblock %}
 
+{% block extra_head %}
+<style>
+    .status-closed {
+        background: #fee2e2 !important;
+        color: #991b1b !important;
+    }
+</style>
+{% endblock %}
+
 {% block content %}
     <section class="panel">
         <div class="toolbar">
@@ -25,7 +34,7 @@
                         <li>{% if "floor" in space.floor|lower %}{{ space.floor }}{% else %}Floor {{ space.floor }}{% endif %}</li>
                         <li>Capacity {{ space.capacity }}</li>
                     {% if space.is_closed %}
-                        <li>Closed – {{ space.get_closure_reason_display }}</li>
+                        <li class="status-closed">Closed – {{ space.get_closure_reason_display }}</li>
                     {% endif %}
                     </ul>
                     <div class="actions">
@@ -33,7 +42,7 @@
                         <a class="button-secondary" href="{% url 'space_detail' space.pk %}">Condition reports</a>
                         <a class="button button-danger" href="{% url 'space_delete' space.pk %}">Delete</a>
                     </div>
-                    <form class="actions" method="post" action="{% url 'floor_closure' space.pk %}">
+                    <form class="actions" method="post" action="{% url 'floor_closure' space.pk %}" {% if not space.is_closed %}onsubmit="return confirm('Close all spaces on this floor?');"{% endif %}>
                         {% csrf_token %}
                         {% if space.is_closed %}
                             <button class="button-secondary" type="submit">Reopen floor</button>

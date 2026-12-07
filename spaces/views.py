@@ -429,10 +429,26 @@ def floor_closure(request, pk):
     reason = request.POST.get("closure_reason", "")
     if reason and reason not in Space.ClosureReason.values:
         return HttpResponseBadRequest("Unknown closure reason.")
-    Space.objects.filter(library=space.library, floor=space.floor).update(
+    updated_count = Space.objects.filter(
+        library=space.library, floor=space.floor
+    ).update(
         is_closed=bool(reason),
         closure_reason=reason,
     )
+    floor_label = (
+        space.floor if "floor" in space.floor.lower() else f"Floor {space.floor}"
+    )
+    if reason:
+        reason_label = Space.ClosureReason(reason).label
+        messages.success(
+            request,
+            f"Closed {updated_count} space(s) on {space.library.name} {floor_label} ({reason_label}).",
+        )
+    else:
+        messages.success(
+            request,
+            f"Reopened {updated_count} space(s) on {space.library.name} {floor_label}.",
+        )
     return redirect("space_manage")
 
 

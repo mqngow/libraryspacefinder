@@ -160,3 +160,23 @@ class SpaceClosureTests(TestCase):
         self.assertEqual(response.status_code, 403)
         self.space.refresh_from_db()
         self.assertFalse(self.space.is_closed)
+
+    def test_manage_page_confirmation_closed_pill_and_flash_feedback(self):
+        self.client.force_login(self.manager)
+        manage_page = self.client.get(reverse("space_manage"))
+        self.assertContains(manage_page, "Close all spaces on this floor?")
+
+        closed = self.client.post(
+            reverse("floor_closure", kwargs={"pk": self.space.pk}),
+            {"closure_reason": Space.ClosureReason.MAINTENANCE},
+            follow=True,
+        )
+        self.assertContains(closed, "Closed 2 space(s)")
+        self.assertContains(closed, 'class="status-closed"')
+
+        reopened = self.client.post(
+            reverse("floor_closure", kwargs={"pk": self.space.pk}),
+            {"closure_reason": ""},
+            follow=True,
+        )
+        self.assertContains(reopened, "Reopened 2 space(s)")
