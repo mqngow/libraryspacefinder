@@ -14,7 +14,7 @@ class ConversationAdmin(admin.ModelAdmin):
 @admin.register(DirectMessage)
 class DirectMessageAdmin(admin.ModelAdmin):
     list_display = ("id", "conversation", "sender", "created_at")
-    search_fields = ("body", "sender__username")
+    search_fields = ("sender__username", "conversation__title")
 
 
 @admin.register(ConversationReport)

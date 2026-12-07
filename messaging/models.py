@@ -4,6 +4,8 @@ from django.db import models
 
 from spaces.models import display_name
 
+from .encryption import EncryptedTextField
+
 
 def format_user_label(user):
     """Show the user's display name alongside @username so lookalikes stay distinct."""
@@ -66,7 +68,7 @@ class DirectMessage(models.Model):
         on_delete=models.CASCADE,
         related_name="sent_messages",
     )
-    body = models.TextField("Message")
+    body = EncryptedTextField("Message")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

@@ -214,3 +214,64 @@ class BroadcastAndGroupConversationTests(TestCase):
         detail = self.client.get(reverse("conversation_detail", args=[conv.pk]))
         self.assertContains(detail, "Jordan (@jordan)")
         self.assertContains(detail, "Jordan (@jordan2)")
+
+    def test_direct_messages_are_encrypted_at_rest_with_aes256_gcm(self):
+        from django.db import connection
+        from django.test import override_settings
+        from messaging.encryption import ENCRYPTED_PREFIX, decrypt_text
+
+        conv = Conversation.objects.create(title="Encrypted Chat")
+        conv.members.add(self.admin, self.other_user)
+        secret_text = "Confidential CS 3240 meeting code: 9842"
+        msg_one = DirectMessage.objects.create(
+            conversation=conv, sender=self.admin, body=secret_text
+        )
+        msg_two = DirectMessage.objects.create(
+            conversation=conv, sender=self.other_user, body=secret_text
+        )
+
+        # Raw database rows store authenticated ciphertext with unique nonces, never plaintext.
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT body FROM messaging_directmessage WHERE id IN (%s, %s) ORDER BY id",
+                [msg_one.pk, msg_two.pk],
+            )
+            raw_one, raw_two = [row[0] for row in cursor.fetchall()]
+
+        self.assertTrue(raw_one.startswith(ENCRYPTED_PREFIX))
+        self.assertTrue(raw_two.startswith(ENCRYPTED_PREFIX))
+        self.assertNotIn(secret_text, raw_one)
+        self.assertNotEqual(raw_one, raw_two)
+
+        # ORM and view automatically decrypt the stored ciphertext.
+        self.assertEqual(DirectMessage.objects.get(pk=msg_one.pk).body, secret_text)
+        self.client.force_login(self.admin)
+        detail = self.client.get(reverse("conversation_detail", args=[conv.pk]))
+        self.assertContains(detail, secret_text)
+
+        # Tampering with ciphertext fails authentication cleanly.
+        tampered = raw_one[:-4] + ("AAAA" if not raw_one.endswith("AAAA") else "BBBB")
+        with self.assertRaises(ValueError):
+            decrypt_text(tampered)
+
+        # Legacy unencrypted rows remain readable without error.
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "UPDATE messaging_directmessage SET body = %s WHERE id = %s",
+                ["Legacy plaintext message", msg_two.pk],
+            )
+        self.assertEqual(
+            DirectMessage.objects.get(pk=msg_two.pk).body,
+            "Legacy plaintext message",
+        )
+
+        # Switching to MESSAGE_ENCRYPTION_KEY still decrypts messages encrypted under SECRET_KEY.
+        with override_settings(MESSAGE_ENCRYPTION_KEY="dedicated-message-key"):
+            self.assertEqual(DirectMessage.objects.get(pk=msg_one.pk).body, secret_text)
+            rotated = DirectMessage.objects.create(
+                conversation=conv, sender=self.admin, body="Under dedicated key"
+            )
+            self.assertEqual(
+                DirectMessage.objects.get(pk=rotated.pk).body,
+                "Under dedicated key",
+            )

@@ -82,10 +82,10 @@ class StudyPartnerAndInvitationTests(TestCase):
         self.assertTrue(inv.conversation.is_member(self.jordan))
         self.assertFalse(inv.conversation.is_member(self.sam))
         self.assertTrue(
-            DirectMessage.objects.filter(
-                conversation=inv.conversation,
-                body__icontains="Want to meet at Clemons tomorrow at 5?",
-            ).exists()
+            any(
+                "Want to meet at Clemons tomorrow at 5?" in msg.body
+                for msg in inv.conversation.messages.all()
+            )
         )
 
         # Outsider cannot view the invitation DM

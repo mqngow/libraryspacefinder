@@ -87,13 +87,25 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "libraryspacefinder.wsgi.application"
 
-# Uses SQLite locally when DATABASE_URL is absent; Postgres on Heroku and CI.
+# Uses SQLite locally when DATABASE_URL is absent; Postgres on Heroku (with TLS) and CI.
 DATABASES = {
     "default": dj_database_url.config(
         default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
         conn_max_age=600,
+        ssl_require=bool(os.environ.get("DYNO")),
     )
 }
+
+PASSWORD_HASHERS = [
+    "django.contrib.auth.hashers.Argon2PasswordHasher",
+    "django.contrib.auth.hashers.PBKDF2PasswordHasher",
+    "django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher",
+    "django.contrib.auth.hashers.BCryptSHA256PasswordHasher",
+    "django.contrib.auth.hashers.ScryptPasswordHasher",
+]
+
+# Optional dedicated secret for encrypting stored direct messages (falls back to SECRET_KEY).
+MESSAGE_ENCRYPTION_KEY = os.environ.get("MESSAGE_ENCRYPTION_KEY", "")
 
 AUTH_PASSWORD_VALIDATORS = [
     {
@@ -138,6 +150,11 @@ if os.environ.get("DYNO") and not USE_S3:
         "Amazon S3 configuration is required on Heroku."
     )
 
+if os.environ.get("DYNO") and SECRET_KEY == "django-insecure-local-development-key":
+    raise RuntimeError(
+        "DJANGO_SECRET_KEY must be set on Heroku."
+    )
+
 # Production/CI uses WhiteNoise manifest storage; local runs skip collectstatic.
 STORAGES = {
     "staticfiles": {
@@ -163,6 +180,7 @@ if USE_S3:
             "default_acl": None,
             "querystring_auth": True,
             "file_overwrite": False,
+            "object_parameters": {"ServerSideEncryption": "AES256"},
         },
     }
 else:

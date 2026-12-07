@@ -44,6 +44,9 @@ class StorageSettingsTests(SimpleTestCase):
         self.assertIsNone(options["default_acl"])
         self.assertTrue(options["querystring_auth"])
         self.assertFalse(options["file_overwrite"])
+        self.assertEqual(
+            options["object_parameters"], {"ServerSideEncryption": "AES256"}
+        )
 
     def test_missing_aws_variable_keeps_uploads_local(self):
         partial = {**AWS_ENV, "AWS_SECRET_ACCESS_KEY": ""}
@@ -58,3 +61,30 @@ class StorageSettingsTests(SimpleTestCase):
     def test_heroku_without_s3_refuses_to_start(self):
         with self.assertRaisesMessage(RuntimeError, "Amazon S3 configuration"):
             load_settings(DYNO="web.1")
+
+    def test_heroku_without_secret_key_refuses_to_start(self):
+        with self.assertRaisesMessage(RuntimeError, "DJANGO_SECRET_KEY"):
+            load_settings(DYNO="web.1", **AWS_ENV)
+
+    def test_heroku_postgres_enforces_tls(self):
+        settings = load_settings(
+            DYNO="web.1",
+            DJANGO_SECRET_KEY="prod-test-secret-key",
+            DATABASE_URL="postgres://user:pass@db.example.com:5432/appdb",
+            **AWS_ENV,
+        )
+        self.assertEqual(
+            settings["DATABASES"]["default"]["OPTIONS"].get("sslmode"),
+            "require",
+        )
+
+    def test_argon2_is_primary_password_hasher(self):
+        from django.conf import settings as active_settings
+        from django.contrib.auth.hashers import make_password
+
+        self.assertEqual(
+            active_settings.PASSWORD_HASHERS[0],
+            "django.contrib.auth.hashers.Argon2PasswordHasher",
+        )
+        hashed = make_password("example-student-pass-123")
+        self.assertTrue(hashed.startswith("argon2$"))
