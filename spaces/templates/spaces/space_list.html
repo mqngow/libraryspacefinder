@@ -31,6 +31,41 @@
         width: auto !important;
         margin: 0;
     }
+    .filters {
+        display: grid !important;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 12px 14px;
+        align-items: end;
+    }
+    .filters .filter-search {
+        grid-column: span 2;
+    }
+    @media (max-width: 600px) {
+        .filters .filter-search {
+            grid-column: span 1;
+        }
+    }
+    .filters-secondary {
+        grid-column: 1 / -1;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 14px;
+        align-items: center;
+        padding-top: 4px;
+    }
+    .filters-secondary .filter-group-label {
+        margin: 0;
+        font-size: 13px;
+        font-weight: bold;
+        color: #4b5563;
+    }
+    .filter-actions {
+        grid-column: 1 / -1;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+    }
 </style>
 {% endblock %}
 
@@ -45,7 +80,7 @@
         </div>
         <p class="lede">Search by library, location, or space, or filter by date and time to see spaces open for booking. This list is not exhaustive. It includes only spaces whose name, floor, and capacity are published by the UVA Library.</p>
         <form class="filters" method="get" action="{% url 'space_list' %}">
-            <div class="grow">
+            <div class="filter-search">
                 <label for="q">Search</label>
                 <input id="q" type="search" name="q" value="{{ query }}" placeholder="Library, location, or space">
             </div>
@@ -59,6 +94,10 @@
                 </select>
             </div>
             <div>
+                <label for="min_capacity">Min capacity</label>
+                <input id="min_capacity" type="number" name="min_capacity" min="1" value="{{ min_capacity }}" placeholder="Any">
+            </div>
+            <div>
                 <label for="date">Available on date</label>
                 <input id="date" type="date" name="date" value="{{ date_filter }}">
             </div>
@@ -67,13 +106,19 @@
                 <input id="time" type="time" name="time" value="{{ time_filter }}">
             </div>
             <div>
+                <label for="duration">Duration (for date)</label>
+                <select id="duration" name="duration">
+                    {% for value, label in duration_choices %}
+                        <option value="{{ value }}" {% if duration == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="filters-secondary">
                 <label class="toggle-filter" for="available">
                     <input id="available" type="checkbox" name="available" value="1" {% if available_only %}checked{% endif %} onchange="this.form.submit()">
                     Available today only
                 </label>
-            </div>
-            <div>
-                <label>Amenities</label>
+                <span class="filter-group-label">Amenities:</span>
                 {% for value, label in amenity_choices %}
                     <label class="toggle-filter">
                         <input type="checkbox" name="amenity" value="{{ value }}" {% if value in amenities %}checked{% endif %}>
@@ -81,10 +126,12 @@
                     </label>
                 {% endfor %}
             </div>
-            <button class="button" type="submit">Search</button>
-            {% if query or space_type or available_only or date_filter or time_filter or amenities %}
-                <a class="button-secondary" href="{% url 'space_list' %}">Clear</a>
-            {% endif %}
+            <div class="filter-actions">
+                <button class="button" type="submit">Search</button>
+                {% if query or space_type or available_only or date_filter or time_filter or amenities or min_capacity or duration != "30" %}
+                    <a class="button-secondary" href="{% url 'space_list' %}">Clear</a>
+                {% endif %}
+            </div>
         </form>
     </section>
 
@@ -104,7 +151,7 @@
                     {% if space.is_closed %}
                         <li class="status-occupied">Closed – {{ space.get_closure_reason_display }}</li>
                     {% elif date_filter %}
-                        <li class="status-available">Available on {{ date_filter }}{% if time_filter %} at {{ time_filter }}{% endif %}</li>
+                        <li class="status-available">Available on {{ date_filter }}{% if time_filter %} at {{ time_filter }}{% elif space.date_earliest_time %} (earliest {{ space.date_earliest_time }}){% endif %}</li>
                     {% elif space.libcal_eid %}
                         <li class="status-{{ space.availability_status }}">{{ space.availability_label }}</li>
                     {% endif %}
@@ -113,8 +160,8 @@
                     <p class="description">{{ space.description }}</p>
                 {% endif %}
                 <div class="actions">
-                    {% if space.reservation_url and not space.is_closed %}
-                        <a class="button" href="{{ space.reservation_url }}" target="_blank" rel="noopener">Reserve on UVA LibCal</a>
+                    {% if space.booking_url and not space.is_closed %}
+                        <a class="button" href="{{ space.booking_url }}" target="_blank" rel="noopener">Reserve on UVA LibCal</a>
                     {% endif %}
                     <a class="button-secondary" href="{% url 'space_detail' space.pk %}">Condition reports{% if space.condition_report_count %} ({{ space.condition_report_count }}){% endif %}</a>
                 </div>

@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta
 import sys
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -16,10 +17,27 @@ from accounts.karma import POINTS_FOR_VERIFIED_REPORT, record_crowd_report, summ
 from .forms import ConditionReplyForm, ConditionReportForm, SpaceForm
 from .models import ConditionReport, CrowdRating, FloorCrowdReport, Library, Space
 from .scraper import (
-    get_available_eids_for_datetime,
+    get_available_spaces_for_datetime,
     refresh_if_stale,
     refresh_libcal_availability,
 )
+
+
+DURATION_CHOICES = [
+    ("30", "30 min"),
+    ("60", "1 hour"),
+    ("120", "2 hours"),
+    ("180", "3 hours"),
+]
+VALID_DURATIONS = {value for value, _ in DURATION_CHOICES}
+
+
+def _build_booking_url(reservation_url, date_filter):
+    """Append ?date=YYYY-MM-DD when a search date is active so LibCal opens on that day."""
+    if not reservation_url or not date_filter:
+        return reservation_url
+    separator = "&" if "?" in reservation_url else "?"
+    return f"{reservation_url}{separator}{urlencode({'date': date_filter})}"
 
 
 def library_manager_required(view):
@@ -220,6 +238,22 @@ def space_list(request):
     available_only = request.GET.get("available") in ("1", "on", "true")
     date_filter = request.GET.get("date", "").strip()
     time_filter = request.GET.get("time", "").strip()
+    duration = request.GET.get("duration", "30").strip()
+    if duration not in VALID_DURATIONS:
+        duration = "30"
+    duration_minutes = int(duration)
+    min_capacity = request.GET.get("min_capacity", "").strip()
+    min_capacity_int = None
+    if min_capacity:
+        try:
+            parsed_cap = int(min_capacity)
+        except ValueError:
+            parsed_cap = 0
+        if parsed_cap > 0:
+            min_capacity_int = parsed_cap
+            min_capacity = str(parsed_cap)
+        else:
+            min_capacity = ""
     amenities = [f for f in request.GET.getlist("amenity") if f in Space.AMENITY_FIELDS]
     spaces = Space.objects.select_related("library").annotate(
         condition_report_count=Count("condition_reports")
@@ -239,6 +273,9 @@ def space_list(request):
     else:
         space_type = ""
 
+    if min_capacity_int:
+        spaces = spaces.filter(capacity__gte=min_capacity_int)
+
     if available_only:
         spaces = spaces.filter(
             is_closed=False,
@@ -249,31 +286,46 @@ def space_list(request):
         # Only keep spaces that offer every selected amenity.
         spaces = spaces.filter(**{field: True for field in amenities})
 
+    available_times = {}
     if date_filter:
-        available_eids = get_available_eids_for_datetime(
-            list(spaces), date_filter, time_filter
+        available_times = get_available_spaces_for_datetime(
+            list(spaces),
+            date_filter,
+            time_filter,
+            duration_minutes=duration_minutes,
         )
-        if available_eids is not None:
+        if available_times is not None:
             spaces = spaces.filter(
-                is_closed=False, libcal_eid__in=available_eids
+                is_closed=False, libcal_eid__in=available_times.keys()
             )
         else:
+            available_times = {}
             date_filter = ""
             time_filter = ""
     else:
         time_filter = ""
 
+    space_list_items = list(spaces)
+    for space in space_list_items:
+        space.booking_url = _build_booking_url(space.reservation_url, date_filter)
+        space.date_earliest_time = (
+            available_times.get(space.libcal_eid, "") if date_filter else ""
+        )
+
     return render(
         request,
         "spaces/space_list.html",
         {
-            "spaces": spaces,
+            "spaces": space_list_items,
             "query": query,
             "space_type": space_type,
             "space_types": Space.SpaceType.choices,
             "available_only": available_only,
             "date_filter": date_filter,
             "time_filter": time_filter,
+            "duration": duration,
+            "duration_choices": DURATION_CHOICES,
+            "min_capacity": min_capacity,
             "amenities": amenities,
             "amenity_choices": [
                 (field, Space._meta.get_field(field).verbose_name)

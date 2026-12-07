@@ -150,4 +150,49 @@ class LibCalAvailabilityScraperTests(TestCase):
 
         response = self.client.get(reverse("space_list"), {"available": "1"})
         self.assertContains(response, "318 C")
-        self.assertNotContains(response, "318 D")
+
+    @mock.patch("spaces.scraper.fetch_location_slots")
+    def test_booking_link_includes_searched_date_and_duration_filter(self, mock_fetch):
+        space_318d = Space.objects.get(name="318 D")
+        # 318 C (168175) has only one 30-min slot at 14:00; 318 D (168177) has 1 hour (14:00-15:00)
+        mock_fetch.return_value = [
+            {
+                "itemId": 168175,
+                "start": "2026-11-10 14:00:00",
+                "end": "2026-11-10 14:30:00",
+            },
+            {
+                "itemId": 168177,
+                "start": "2026-11-10 14:00:00",
+                "end": "2026-11-10 14:30:00",
+            },
+            {
+                "itemId": 168177,
+                "start": "2026-11-10 14:30:00",
+                "end": "2026-11-10 15:00:00",
+            },
+        ]
+
+        # Searching for 60 min on 2026-11-10 keeps only 318 D and appends ?date=2026-11-10 to its LibCal link.
+        response = self.client.get(
+            reverse("space_list"),
+            {"date": "2026-11-10", "duration": "60"},
+        )
+        self.assertContains(response, "318 D")
+        self.assertNotContains(response, "318 C")
+        self.assertContains(
+            response,
+            f'href="{space_318d.reservation_url}?date=2026-11-10"',
+        )
+        self.assertContains(response, "Available on 2026-11-10 (earliest 2:00 PM)")
+
+    def test_min_capacity_filter_returns_only_large_enough_spaces(self):
+        space_318d = Space.objects.get(name="318 D")
+        self.space.capacity = 2
+        self.space.save(update_fields=["capacity"])
+        space_318d.capacity = 6
+        space_318d.save(update_fields=["capacity"])
+
+        response = self.client.get(reverse("space_list"), {"min_capacity": "5"})
+        self.assertContains(response, "318 D")
+        self.assertNotContains(response, "318 C")

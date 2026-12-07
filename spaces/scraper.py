@@ -50,30 +50,48 @@ def fetch_location_slots(lid, target_dt=None):
     return response.json().get("slots", [])
 
 
-def compute_space_today_availability(slots, eid, now=None):
-    """Return (status, earliest_time_label) for a space (eid) for the rest of today."""
-    now_local = (now or timezone.now()).astimezone(LIBCAL_TIMEZONE).replace(tzinfo=None)
-    today_str = now_local.strftime("%Y-%m-%d")
-    item_slots = [s for s in slots if s.get("itemId") == eid]
-
+def _parse_open_slots(slots, eid, target_date=None):
+    """Return sorted (start, end) tuples of open slots for a space (eid)."""
     open_slots = []
-    for slot in item_slots:
-        if slot.get("className"):
+    for slot in slots:
+        if slot.get("itemId") != eid or slot.get("className"):
             continue
         try:
             start = datetime.strptime(slot["start"], "%Y-%m-%d %H:%M:%S")
             end = datetime.strptime(slot["end"], "%Y-%m-%d %H:%M:%S")
         except (KeyError, ValueError):
             continue
-        if not slot["start"].startswith(today_str):
+        if target_date and not slot["start"].startswith(target_date):
             continue
-        if end > now_local:
-            open_slots.append((start, end))
+        open_slots.append((start, end))
+    open_slots.sort(key=lambda pair: pair[0])
+    return open_slots
+
+
+def _merge_contiguous_slots(open_slots):
+    """Merge adjacent or overlapping open slots into continuous intervals."""
+    merged = []
+    for start, end in open_slots:
+        if merged and start <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+        else:
+            merged.append((start, end))
+    return merged
+
+
+def compute_space_today_availability(slots, eid, now=None):
+    """Return (status, earliest_time_label) for a space (eid) for the rest of today."""
+    now_local = (now or timezone.now()).astimezone(LIBCAL_TIMEZONE).replace(tzinfo=None)
+    today_str = now_local.strftime("%Y-%m-%d")
+    open_slots = [
+        (start, end)
+        for start, end in _parse_open_slots(slots, eid, target_date=today_str)
+        if end > now_local
+    ]
 
     if not open_slots:
         return Space.AvailabilityStatus.OCCUPIED, ""
 
-    open_slots.sort(key=lambda pair: pair[0])
     earliest_start, earliest_end = open_slots[0]
     if earliest_start <= now_local < earliest_end:
         return Space.AvailabilityStatus.AVAILABLE, "Now"
@@ -86,36 +104,38 @@ def compute_space_status(slots, eid, now=None):
     return status
 
 
-def compute_space_at_exact_time(slots, eid, target_dt):
-    """Determine if a space (eid) is available at an exact datetime."""
+def compute_space_at_exact_time(slots, eid, target_dt, duration_minutes=30):
+    """Determine if a space (eid) is continuously open from target_dt for duration_minutes."""
     target_naive = target_dt.astimezone(LIBCAL_TIMEZONE).replace(tzinfo=None)
-    for slot in slots:
-        if slot.get("itemId") != eid:
-            continue
-        try:
-            start = datetime.strptime(slot["start"], "%Y-%m-%d %H:%M:%S")
-            end = datetime.strptime(slot["end"], "%Y-%m-%d %H:%M:%S")
-        except (KeyError, ValueError):
-            continue
-        if start <= target_naive < end:
-            if slot.get("className"):
-                return Space.AvailabilityStatus.OCCUPIED
+    required_end = target_naive + timedelta(minutes=duration_minutes)
+    open_slots = _parse_open_slots(slots, eid)
+    for start, end in _merge_contiguous_slots(open_slots):
+        if start <= target_naive and required_end <= end:
             return Space.AvailabilityStatus.AVAILABLE
     return Space.AvailabilityStatus.OCCUPIED
 
 
-def compute_space_day_status(slots, eid, target_date):
-    """Determine if a space has any open slots on target_date (YYYY-MM-DD)."""
-    for slot in slots:
-        if slot.get("itemId") != eid:
-            continue
-        if slot.get("start", "").startswith(target_date) and not slot.get("className"):
-            return Space.AvailabilityStatus.AVAILABLE
+def find_earliest_consecutive_slot(slots, eid, target_date, duration_minutes=30):
+    """Return the earliest formatted start time with duration_minutes open on target_date."""
+    required = timedelta(minutes=duration_minutes)
+    open_slots = _parse_open_slots(slots, eid, target_date=target_date)
+    for start, end in _merge_contiguous_slots(open_slots):
+        if (end - start) >= required:
+            return _format_slot_time(start)
+    return None
+
+
+def compute_space_day_status(slots, eid, target_date, duration_minutes=30):
+    """Determine if a space has any open consecutive window on target_date (YYYY-MM-DD)."""
+    if find_earliest_consecutive_slot(slots, eid, target_date, duration_minutes):
+        return Space.AvailabilityStatus.AVAILABLE
     return Space.AvailabilityStatus.OCCUPIED
 
 
-def get_available_eids_for_datetime(spaces, date_str, time_str=""):
-    """Query LibCal for the given date (and optional HH:MM time) and return the set of available libcal_eids."""
+def get_available_spaces_for_datetime(
+    spaces, date_str, time_str="", duration_minutes=30
+):
+    """Query LibCal for date_str/time_str/duration and map available libcal_eid to earliest time."""
     try:
         parsed_date = datetime.strptime(date_str, "%Y-%m-%d").date()
     except ValueError:
@@ -145,19 +165,42 @@ def get_available_eids_for_datetime(spaces, date_str, time_str=""):
         except Exception:
             slots_by_lid[lid] = []
 
-    available_eids = set()
+    available_times = {}
     for space in spaces:
         if not space.libcal_eid or not space.libcal_lid:
             continue
         slots = slots_by_lid.get(space.libcal_lid, [])
         if target_time is not None:
-            status = compute_space_at_exact_time(slots, space.libcal_eid, target_dt)
+            status = compute_space_at_exact_time(
+                slots,
+                space.libcal_eid,
+                target_dt,
+                duration_minutes=duration_minutes,
+            )
+            if status == Space.AvailabilityStatus.AVAILABLE:
+                target_naive = target_dt.astimezone(LIBCAL_TIMEZONE).replace(tzinfo=None)
+                available_times[space.libcal_eid] = _format_slot_time(target_naive)
         else:
-            status = compute_space_day_status(slots, space.libcal_eid, date_str)
-        if status == Space.AvailabilityStatus.AVAILABLE:
-            available_eids.add(space.libcal_eid)
+            earliest = find_earliest_consecutive_slot(
+                slots,
+                space.libcal_eid,
+                date_str,
+                duration_minutes=duration_minutes,
+            )
+            if earliest:
+                available_times[space.libcal_eid] = earliest
 
-    return available_eids
+    return available_times
+
+
+def get_available_eids_for_datetime(spaces, date_str, time_str="", duration_minutes=30):
+    """Return the set of libcal_eids available for the given date, time, and duration."""
+    available_times = get_available_spaces_for_datetime(
+        spaces, date_str, time_str, duration_minutes=duration_minutes
+    )
+    if available_times is None:
+        return None
+    return set(available_times.keys())
 
 
 def refresh_libcal_availability(now=None):
