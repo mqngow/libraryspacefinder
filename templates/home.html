@@ -106,7 +106,7 @@
                         {% endif %}
                     </li>
                 </ul>
-                <p><a href="{% url 'library_detail' library.pk %}">See crowd levels by floor</a></p>
+                <p><a href="{% url 'library_detail' library.pk %}">See floor crowd levels &amp; peak-hour trends</a></p>
                 {% if user.is_authenticated %}
                     <form class="crowd-scale" method="post" action="{% url 'rate_library_crowd' library.pk %}">
                         {% csrf_token %}

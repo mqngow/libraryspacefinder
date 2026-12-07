@@ -207,8 +207,99 @@ def floor_statuses(library):
     return statuses
 
 
+HEATMAP_DAYS = [
+    (0, "Mon"),
+    (1, "Tue"),
+    (2, "Wed"),
+    (3, "Thu"),
+    (4, "Fri"),
+    (5, "Sat"),
+    (6, "Sun"),
+]
+HEATMAP_HOURS = [
+    (8, "8-10 AM"),
+    (10, "10-12 PM"),
+    (12, "12-2 PM"),
+    (14, "2-4 PM"),
+    (16, "4-6 PM"),
+    (18, "6-8 PM"),
+    (20, "8-10 PM"),
+    (22, "10 PM-12 AM"),
+]
+
+
+def build_crowd_heatmap(library):
+    """Aggregate historical 1-10 crowd ratings by day of week and 2-hour local block."""
+    buckets = {}
+    total_ratings = 0
+    for created_at, score in library.crowd_ratings.values_list("created_at", "score"):
+        local_dt = timezone.localtime(created_at)
+        total_ratings += 1
+        if not 8 <= local_dt.hour <= 23:
+            continue
+        key = (local_dt.weekday(), (local_dt.hour // 2) * 2)
+        buckets.setdefault(key, []).append(score)
+
+    hour_labels = dict(HEATMAP_HOURS)
+    rows = []
+    populated_slots = []
+    for day_idx, day_label in HEATMAP_DAYS:
+        cells = []
+        for hour_start, hour_label in HEATMAP_HOURS:
+            scores = buckets.get((day_idx, hour_start), [])
+            if scores:
+                avg = round(sum(scores) / len(scores), 1)
+                if avg <= 3.5:
+                    tier = "low"
+                elif avg <= 6.5:
+                    tier = "medium"
+                else:
+                    tier = "high"
+                cell = {
+                    "avg": avg,
+                    "count": len(scores),
+                    "tier": tier,
+                    "label": f"{avg:.1f}",
+                }
+                populated_slots.append(
+                    {
+                        "day": day_label,
+                        "hour_label": hour_labels[hour_start],
+                        "avg": avg,
+                        "count": len(scores),
+                    }
+                )
+            else:
+                cell = {
+                    "avg": None,
+                    "count": 0,
+                    "tier": "empty",
+                    "label": "-",
+                }
+            cells.append(cell)
+        rows.append({"day": day_label, "cells": cells})
+
+    busiest = (
+        max(populated_slots, key=lambda item: (item["avg"], item["count"]))
+        if populated_slots
+        else None
+    )
+    quietest = (
+        min(populated_slots, key=lambda item: (item["avg"], -item["count"]))
+        if populated_slots
+        else None
+    )
+    return {
+        "hours": [label for _, label in HEATMAP_HOURS],
+        "rows": rows,
+        "total_ratings": total_ratings,
+        "busiest": busiest,
+        "quietest": quietest,
+    }
+
+
 def library_detail(request, pk):
-    """Show each floor's crowd level with one-tap buttons to report it."""
+    """Show each floor's crowd level and historical peak-hour heatmap."""
     library = get_object_or_404(Library, pk=pk)
     return render(
         request,
@@ -217,6 +308,7 @@ def library_detail(request, pk):
             "library": library,
             "floors": floor_statuses(library),
             "levels": FloorCrowdReport.Level.choices,
+            "heatmap": build_crowd_heatmap(library),
         },
     )
 

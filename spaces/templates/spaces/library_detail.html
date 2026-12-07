@@ -1,14 +1,10 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}{{ library.name }}{% endblock %}
 
 {% block extra_head %}
-<style>
-    .level-empty { background: #dcfce7 !important; color: #14532d !important; }
-    .level-busy { background: #fef3c7 !important; color: #92400e !important; }
-    .level-full { background: #fee2e2 !important; color: #991b1b !important; }
-    .level-buttons { display: flex; gap: 8px; margin-top: 12px; }
-</style>
+<link rel="stylesheet" href="{% static 'css/library_detail.css' %}">
 {% endblock %}
 
 {% block content %}
@@ -52,4 +48,59 @@
             <p class="empty">This library has no spaces listed yet.</p>
         {% endfor %}
     </div>
+
+    <section class="panel" style="margin-top: 16px;">
+        <h2>Historical Crowd Trends &amp; Peak Hours</h2>
+        <p class="lede">Average reported crowdedness (1 to 10) by day and time of day from all past student ratings.</p>
+
+        {% if heatmap.total_ratings %}
+            <ul class="heatmap-summary">
+                <li>Based on {{ heatmap.total_ratings }} rating{{ heatmap.total_ratings|pluralize }}</li>
+                {% if heatmap.quietest %}
+                    <li class="heat-low">Quietest recorded: {{ heatmap.quietest.day }} {{ heatmap.quietest.hour_label }} ({{ heatmap.quietest.avg }}/10)</li>
+                {% endif %}
+                {% if heatmap.busiest %}
+                    <li class="heat-high">Peak crowd: {{ heatmap.busiest.day }} {{ heatmap.busiest.hour_label }} ({{ heatmap.busiest.avg }}/10)</li>
+                {% endif %}
+            </ul>
+
+            <div class="heatmap-wrap">
+                <table class="heatmap-table">
+                    <thead>
+                        <tr>
+                            <th>Day</th>
+                            {% for hour_label in heatmap.hours %}
+                                <th>{{ hour_label }}</th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in heatmap.rows %}
+                            <tr>
+                                <th>{{ row.day }}</th>
+                                {% for cell in row.cells %}
+                                    <td class="heat-cell heat-{{ cell.tier }}">
+                                        {{ cell.label }}
+                                        {% if cell.count %}
+                                            <small>({{ cell.count }})</small>
+                                        {% endif %}
+                                    </td>
+                                {% endfor %}
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="heatmap-legend">
+                <span>Legend:</span>
+                <span class="legend-chip heat-low">Quiet (1.0 - 3.5)</span>
+                <span class="legend-chip heat-medium">Moderate (3.6 - 6.5)</span>
+                <span class="legend-chip heat-high">Busy (6.6 - 10.0)</span>
+                <span class="legend-chip heat-empty">No data</span>
+            </div>
+        {% else %}
+            <p class="note">No historical crowd ratings yet. Submit a 1 to 10 rating on the home page to build peak-hour trends.</p>
+        {% endif %}
+    </section>
 {% endblock %}

@@ -108,3 +108,33 @@ class FloorCrowdTests(TestCase):
                 library=clemons, floor="4", user=self.riley, level="busy"
             ).exists()
         )
+
+    def test_library_detail_shows_empty_heatmap_before_ratings(self):
+        response = self.client.get(self.detail_url)
+        self.assertContains(response, "Historical Crowd Trends &amp; Peak Hours")
+        self.assertContains(response, "No historical crowd ratings yet.")
+
+    def test_library_detail_builds_peak_hour_heatmap_from_historical_ratings(self):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+
+        eastern = ZoneInfo("America/New_York")
+        quiet_rating = CrowdRating.objects.create(library=self.library, score=2)
+        busy_rating_one = CrowdRating.objects.create(library=self.library, score=8)
+        busy_rating_two = CrowdRating.objects.create(library=self.library, score=10)
+
+        # Monday 9:00 AM ET -> 8-10 AM bucket (avg 2.0)
+        CrowdRating.objects.filter(pk=quiet_rating.pk).update(
+            created_at=datetime(2026, 11, 9, 9, 0, tzinfo=eastern)
+        )
+        # Wednesday 2:30 PM ET -> 2-4 PM bucket (avg 9.0)
+        CrowdRating.objects.filter(pk__in=[busy_rating_one.pk, busy_rating_two.pk]).update(
+            created_at=datetime(2026, 11, 11, 14, 30, tzinfo=eastern)
+        )
+
+        response = self.client.get(self.detail_url)
+        self.assertContains(response, "Based on 3 ratings")
+        self.assertContains(response, "Quietest recorded: Mon 8-10 AM (2.0/10)")
+        self.assertContains(response, "Peak crowd: Wed 2-4 PM (9.0/10)")
+        self.assertContains(response, 'class="heat-cell heat-low"')
+        self.assertContains(response, 'class="heat-cell heat-high"')
