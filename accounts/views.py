@@ -1,3 +1,8 @@
+# Source / AI Citation
+# Description: Profile page, picture upload, verification status display, and self-service account deletion
+# AI Use: Updated with Google Antigravity (Gemini) on 2026-12-07.
+#   Prompt: "Add a self-service Delete Account endpoint on the profile page and pass admin verification status to the template."
+
 from django.contrib import messages
 from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required

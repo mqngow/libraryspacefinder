@@ -1,3 +1,10 @@
+/*
+ * Source / AI Citation
+ * Description: Shared tab switching and modal dialog controls for study group list and detail pages
+ * AI Use: Deduplicated and extracted with Google Antigravity (Gemini) on 2026-12-07.
+ *   Prompt: "Combine the duplicated inline tab and modal JavaScript from group_list.html and group_detail.html into static/js/studygroups.js."
+ */
+
 (function () {
     var tabButtons = document.querySelectorAll(".tab-btn[data-tab]");
     var tabPanels = document.querySelectorAll(".tab-panel");

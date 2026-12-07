@@ -1,3 +1,8 @@
+# Source / AI Citation
+# Description: Study group CRUD (creator/staff edit & delete), Silent Working filtering, and admin-verified profile lookups
+# AI Use: Updated with Google Antigravity (Gemini) on 2026-12-07.
+#   Prompt: "Add edit and delete controls for study group creators and staff, and filter study groups/sessions by Silent Working."
+
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required

@@ -1,3 +1,8 @@
+# Source / AI Citation
+# Description: User profile, karma awards, and admin-managed account verification lookup (Profile.is_verified)
+# AI Use: Updated with Google Antigravity (Gemini) on 2026-12-07.
+#   Prompt: "Remove automatic UVA Google email verification and switch to an admin-managed is_verified flag on Profile."
+
 from django.conf import settings
 from django.db import models
 

@@ -1,3 +1,10 @@
+/*
+ * Source / AI Citation
+ * Description: Library floor crowd status pills and peak-hour crowd heatmap table styles
+ * AI Use: Generated with Google Antigravity (Gemini) on 2026-12-07.
+ *   Prompt: "Move library_detail styles into static/css/library_detail.css and add peak-hour crowd heatmap and legend styles."
+ */
+
 .level-empty {
     background: #dcfce7 !important;
     color: #14532d !important;

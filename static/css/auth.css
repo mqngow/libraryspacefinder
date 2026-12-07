@@ -1,3 +1,10 @@
+/*
+ * Source / AI Citation
+ * Description: Authentication form panel styling for django-allauth login, signup, and logout templates
+ * AI Use: Generated with Google Antigravity (Gemini) on 2026-12-07.
+ *   Prompt: "Style the allauth login and signup forms to match the site palette and extract the CSS into static/css/auth.css."
+ */
+
 main.panel {
     max-width: 560px;
 }

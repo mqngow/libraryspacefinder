@@ -1,4 +1,9 @@
 
+# Source / AI Citation
+# Description: Conversation, encrypted DirectMessage, and ConversationReport models with username formatting
+# AI Use: Updated with Google Antigravity (Gemini) on 2026-12-07.
+#   Prompt: "Show usernames alongside display names in messaging and encrypt DirectMessage.body at rest with AES-256-GCM."
+
 from django.conf import settings
 from django.db import models
 

@@ -1,3 +1,10 @@
+/*
+ * Source / AI Citation
+ * Description: Shared study group tabs, modals, filter toggles, and Silent Working badge styles
+ * AI Use: Extracted and updated with Google Antigravity (Gemini) on 2026-12-07.
+ *   Prompt: "Move duplicated study groups CSS into static/css/studygroups.css and add Silent Working badge styles."
+ */
+
 .quick-actions {
     display: flex;
     flex-wrap: wrap;

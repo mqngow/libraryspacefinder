@@ -1,3 +1,8 @@
+# Source / AI Citation
+# Description: Study groups, course sessions, partner listings, and Silent Working / Accountability tags
+# AI Use: Updated with Google Antigravity (Gemini) on 2026-12-07.
+#   Prompt: "Add Silent Working / Accountability tags for study groups and study sessions."
+
 import re
 
 from django.conf import settings

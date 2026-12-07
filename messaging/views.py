@@ -1,4 +1,9 @@
 
+# Source / AI Citation
+# Description: Messaging inbox, direct/broadcast thread views, member @username labels, and duplicate open spam report prevention
+# AI Use: Updated with Google Antigravity (Gemini) on 2026-12-07.
+#   Prompt: "Block duplicate pending spam reports on the same public conversation and display usernames alongside full names."
+
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required

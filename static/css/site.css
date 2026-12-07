@@ -1,3 +1,10 @@
+/*
+ * Source / AI Citation
+ * Description: Site-wide base stylesheet extracted from base.html
+ * AI Use: Extracted and organized with Google Antigravity (Gemini) on 2026-12-07.
+ *   Prompt: "Translate the inline CSS from base.html into a static site.css file."
+ */
+
 * {
     box-sizing: border-box;
 }

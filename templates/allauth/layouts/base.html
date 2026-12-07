@@ -1,5 +1,11 @@
 {% extends "base.html" %}
 {% load static %}
+{% comment %}
+Source / AI Citation
+Description: Base layout wrapper for django-allauth login/signup templates referencing static/css/auth.css
+AI Use: Updated with Google Antigravity (Gemini) on 2026-12-07.
+  Prompt: "Style the allauth authentication forms using static/css/auth.css and clean up template formatting."
+{% endcomment %}
 {# Overrides allauth's unstyled layout so all login pages (cancelled, error, sign in, etc.) use the site design. #}
 {% block title %}{% block head_title %}{% endblock head_title %}{% endblock title %}
 {% block extra_head %}

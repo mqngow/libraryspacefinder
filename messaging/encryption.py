@@ -1,3 +1,10 @@
+# Source / AI Citation
+# Description: AES-256-GCM authenticated encryption field (EncryptedTextField) with HKDF-SHA256 key derivation
+# Source: Adapted from Python cryptography AEAD (AESGCM) and HKDF documentation (https://cryptography.io/en/latest/hazmat/primitives/aead/)
+# AI Use: Generated with Google Antigravity (Gemini) on 2026-12-07.
+#   Prompt: "Add modern AES-256-GCM encryption at rest for private direct messages with backward compatibility for existing plaintext rows."
+# Notes: Derives a 256-bit key from MESSAGE_ENCRYPTION_KEY or SECRET_KEY with a fresh 96-bit nonce per message.
+
 import base64
 import binascii
 import os

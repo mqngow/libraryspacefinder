@@ -1,3 +1,10 @@
+/*
+ * Source / AI Citation
+ * Description: Profile page stylesheet extracted from profile.html, including verification badge and Delete Account footer styling
+ * AI Use: Extracted and updated with Google Antigravity (Gemini) on 2026-12-07.
+ *   Prompt: "Translate profile page inline CSS into static/css/profile.css and style the verification badges and Delete Account button."
+ */
+
 .profile-card {
     background: white;
     border-radius: 14px;

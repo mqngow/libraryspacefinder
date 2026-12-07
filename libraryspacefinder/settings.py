@@ -1,4 +1,10 @@
 
+# Source / AI Citation
+# Description: Project settings including Eastern Time, staticfiles setup, Argon2id hashing, Heroku Postgres TLS, and S3 AES-256 SSE
+# Source: Follows Django security and password hashing documentation (https://docs.djangoproject.com/en/stable/topics/auth/passwords/)
+# AI Use: Updated with Google Antigravity (Gemini) on 2026-12-07.
+#   Prompt: "Switch timezone to Eastern Time, configure static/, add Argon2id password hashing, enforce Postgres TLS and S3 AES-256 encryption on Heroku, and clean up settings comments."
+
 """
 Django settings for libraryspacefinder project.
 """

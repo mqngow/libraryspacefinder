@@ -1,3 +1,8 @@
+# Source / AI Citation
+# Description: Space search filters (searched-date LibCal links, duration, min capacity), login-required crowd ratings with 1-hour overwrite, closure flash feedback, and peak-hour crowd heatmap
+# AI Use: Updated with Google Antigravity (Gemini) on 2026-12-07.
+#   Prompt: "Fix beta testing issues in spaces views: append searched date to LibCal links, add duration/capacity filters, require login and 1-hour overwrite on crowd ratings, add floor closure feedback, and add a peak-hour crowd heatmap."
+
 from datetime import datetime, timedelta
 import sys
 from urllib.parse import urlencode

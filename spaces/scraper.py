@@ -1,3 +1,10 @@
+# Source / AI Citation
+# Description: UVA LibCal availability grid scraper, slot duration matching, and 15-minute auto-refresh helper
+# Source: Uses UVA Library LibCal public availability grid endpoint (https://cal.lib.virginia.edu/spaces/availability/grid)
+# AI Use: Generated with Google Antigravity (Gemini) on 2026-11-07; updated on 2026-12-07.
+#   Prompt: "Build a web scraper to fetch live room availability from UVA LibCal and add consecutive booking duration filtering."
+# Notes: Adapted to project Space model fields and Eastern Time (America/New_York).
+
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 

@@ -1,3 +1,8 @@
+# Source / AI Citation
+# Description: Study group/session forms with case-insensitive duplicate group validation and Silent Working option
+# AI Use: Updated with Google Antigravity (Gemini) on 2026-12-07.
+#   Prompt: "Prevent creating duplicate study groups with the same course code and name, and add a Silent Working checkbox."
+
 from django import forms
 
 from spaces.models import Space

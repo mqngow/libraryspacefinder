@@ -1,3 +1,8 @@
+# Source / AI Citation
+# Description: Django admin actions to verify/unverify profiles and ban/unban user accounts
+# AI Use: Updated with Google Antigravity (Gemini) on 2026-12-07.
+#   Prompt: "Allow administrators to verify accounts and ban or unban users directly in Django admin."
+
 from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin

@@ -1,4 +1,9 @@
 
+# Source / AI Citation
+# Description: Library floor definitions (including Clemons 1-4), Space amenities, and admin-verified badge helper
+# AI Use: Updated with Google Antigravity (Gemini) on 2026-12-07.
+#   Prompt: "Fix Clemons Library so all four floors appear for crowd reporting and update condition report author verification."
+
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
