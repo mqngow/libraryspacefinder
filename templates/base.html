@@ -1,0 +1,97 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    {% if google_site_verification %}
+        <meta name="google-site-verification" content="{{ google_site_verification }}">
+    {% endif %}
+    <title>{% block title %}Library spaces{% endblock %} | Library Space Finder</title>
+    <link rel="stylesheet" href="{% static 'css/site.css' %}">
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+    <header class="header">
+        <div class="header-inner">
+            <div>
+                <h1><a href="{% url 'home' %}">Library Space Finder</a></h1>
+                <p>UVA CS 3240 Course Project · Unofficial Tool</p>
+            </div>
+            <nav>
+                <a href="{% url 'space_list' %}">Browse spaces</a>
+                <a href="{% url 'study_group_list' %}">Study Groups</a>
+                {% if user.is_authenticated %}
+                    <a href="{% url 'inbox' %}">Messages</a>
+                    <a href="{% url 'profile' %}">My Profile</a>
+                {% else %}
+                    <a href="{% url 'account_login' %}">Log in</a>
+                {% endif %}
+                <details class="karma-menu">
+                    <summary>
+                        {% if karma %}
+                            {{ karma.badge }} · {{ karma.points }} karma
+                        {% else %}
+                            Karma
+                        {% endif %}
+                    </summary>
+                    <div class="karma-pop">
+                        {% if karma %}
+                            <p><strong>{{ karma.points }} karma</strong> · {{ karma.badge }}</p>
+                            <p>
+                                {% if karma.next_badge %}
+                                    {{ karma.points_to_next }} more to reach {{ karma.next_badge }}.
+                                {% else %}
+                                    You hold the top status badge.
+                                {% endif %}
+                            </p>
+                        {% else %}
+                            <p>Log in to start earning karma for confirmed crowd reports.</p>
+                        {% endif %}
+                        <p>A matching crowd report within 1 point, same library and hour, earns 10 karma.</p>
+                        <p><strong>Top contributors</strong></p>
+                        <ol class="leaderboard">
+                            {% for row in leaderboard %}
+                                <li>
+                                    <span>
+                                        <span class="lb-name">{{ row.name }}</span>
+                                        <span class="lb-badge">{{ row.badge }}</span>
+                                    </span>
+                                    <span class="lb-points">{{ row.points }} karma</span>
+                                </li>
+                            {% empty %}
+                                <li class="lb-empty">No verified reports yet.</li>
+                            {% endfor %}
+                        </ol>
+                        {% if karma %}
+                            <a href="{% url 'profile' %}">Rewards on your profile</a>
+                        {% endif %}
+                    </div>
+                </details>
+                {% if user.is_staff %}
+                    <a href="{% url 'space_manage' %}">Manage Spaces</a>
+                {% endif %}
+            </nav>
+        </div>
+    </header>
+    <main class="container {% block main_class %}{% endblock %}">
+        {% for announcement in announcements %}
+            <section class="announcement" aria-label="Announcement">
+                <h2>{{ announcement.title }}</h2>
+                <p>{{ announcement.body|linebreaksbr }}</p>
+            </section>
+        {% endfor %}
+        {% if messages %}
+            <ul class="flash">
+                {% for message in messages %}
+                    <li>{{ message }}</li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+        {% block before_content %}{% endblock %}
+        {% block content %}{% endblock %}
+    </main>
+    <footer class="site-footer">
+        <p>Unofficial student class project for UVA CS 3240 (Software Engineering). Not affiliated with or endorsed by the University of Virginia or UVA Library.</p>
+    </footer>
+</body>
+</html>

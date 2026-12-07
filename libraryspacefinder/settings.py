@@ -198,6 +198,7 @@ USE_TZ = True
 
 # URL prefix used for CSS, JavaScript, and static images
 STATIC_URL = "static/"
+STATICFILES_DIRS = [BASE_DIR / "static"]
 
 # Location where collectstatic gathers files for production
 STATIC_ROOT = BASE_DIR / "staticfiles"
