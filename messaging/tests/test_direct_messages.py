@@ -190,3 +190,27 @@ class BroadcastAndGroupConversationTests(TestCase):
         detail = self.client.get(reverse("conversation_detail", args=[conv.pk]))
         self.assertContains(detail, "3:15 p.m.")
         self.assertNotContains(detail, "7:15 p.m.")
+
+    def test_member_and_sender_labels_include_username(self):
+        first_jordan = User.objects.create_user(
+            username="jordan", email="jordan@virginia.edu", first_name="Jordan"
+        )
+        duplicate_jordan = User.objects.create_user(
+            username="jordan2", email="jordan2@virginia.edu", first_name="Jordan"
+        )
+        conv = Conversation.objects.create()
+        conv.members.add(self.admin, first_jordan, duplicate_jordan)
+        DirectMessage.objects.create(
+            conversation=conv,
+            sender=first_jordan,
+            body="Which Jordan are you looking for?",
+        )
+
+        self.client.force_login(self.admin)
+        inbox = self.client.get(reverse("inbox"))
+        self.assertContains(inbox, "Jordan (@jordan)")
+        self.assertContains(inbox, "Jordan (@jordan2)")
+
+        detail = self.client.get(reverse("conversation_detail", args=[conv.pk]))
+        self.assertContains(detail, "Jordan (@jordan)")
+        self.assertContains(detail, "Jordan (@jordan2)")

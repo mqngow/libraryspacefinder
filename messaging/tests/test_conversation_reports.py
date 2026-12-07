@@ -165,3 +165,22 @@ class ConversationReportTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
+
+    def test_duplicate_pending_report_is_blocked_until_resolved(self):
+        report_url = reverse("conversation_report", args=[self.public_conversation.pk])
+        self.client.force_login(self.user)
+        first = self.client.post(report_url, {"reason": "Spam link"}, follow=True)
+        self.assertContains(first, "Your report has been submitted for administrator review.")
+        self.assertEqual(ConversationReport.objects.count(), 1)
+
+        # Another user (or same user) reporting again while OPEN is blocked without creating a duplicate.
+        self.client.force_login(self.other_user)
+        second = self.client.post(report_url, {"reason": "Duplicate spam report"}, follow=True)
+        self.assertContains(second, "already been reported")
+        self.assertEqual(ConversationReport.objects.count(), 1)
+
+        # Once the open report is resolved, a new report can be filed later.
+        ConversationReport.objects.update(status=ConversationReport.Status.RESOLVED)
+        third = self.client.post(report_url, {"reason": "New issue appeared"}, follow=True)
+        self.assertContains(third, "Your report has been submitted for administrator review.")
+        self.assertEqual(ConversationReport.objects.count(), 2)

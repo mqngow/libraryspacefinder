@@ -5,6 +5,17 @@ from django.db import models
 from spaces.models import display_name
 
 
+def format_user_label(user):
+    """Show the user's display name alongside @username so lookalikes stay distinct."""
+    name = display_name(user)
+    username = getattr(user, "username", "")
+    if not username:
+        return name
+    if name == username:
+        return f"@{username}"
+    return f"{name} (@{username})"
+
+
 class Conversation(models.Model):
     """A conversation thread: either private to its members or open to all users."""
 
@@ -37,9 +48,9 @@ class Conversation(models.Model):
         if self.title:
             return self.title
         others = [
-            display_name(u) for u in self.members.all() if u.pk != viewer.pk
+            format_user_label(u) for u in self.members.all() if u.pk != viewer.pk
         ]
-        return ", ".join(others) if others else display_name(viewer)
+        return ", ".join(others) if others else format_user_label(viewer)
 
 
 class DirectMessage(models.Model):
@@ -66,7 +77,7 @@ class DirectMessage(models.Model):
 
     @property
     def sender_label(self):
-        return display_name(self.sender)
+        return format_user_label(self.sender)
 
     @property
     def sender_is_admin(self):

@@ -15,7 +15,7 @@ from .forms import (
     DirectMessageForm,
     StartConversationForm,
 )
-from .models import Conversation, ConversationReport, DirectMessage
+from .models import Conversation, ConversationReport, DirectMessage, format_user_label
 
 User = get_user_model()
 
@@ -101,7 +101,7 @@ def _render_conversation(
     members = [
         {
             "user": u,
-            "label": display_name(u),
+            "label": format_user_label(u),
             "is_admin": u.is_staff or u.is_superuser,
         }
         for u in conversation.members.all()
@@ -216,6 +216,16 @@ def conversation_report(request, pk):
         return HttpResponseBadRequest(
             "Provide a reason between 1 and 2000 characters."
         )
+
+    if ConversationReport.objects.filter(
+        conversation=conversation,
+        status=ConversationReport.Status.OPEN,
+    ).exists():
+        messages.warning(
+            request,
+            "This conversation has already been reported and is pending administrator review.",
+        )
+        return redirect("conversation_detail", pk=conversation.pk)
 
     ConversationReport.objects.create(
         conversation=conversation,
