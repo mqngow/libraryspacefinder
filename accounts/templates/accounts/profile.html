@@ -159,6 +159,10 @@
 
             <div class="profile-footer">
                 <a href="/" class="back-button">← Back to Home</a>
+                <form method="post" action="{% url 'profile_delete' %}" onsubmit="return confirm('Permanently delete your account and all associated data? This cannot be undone.');">
+                    {% csrf_token %}
+                    <button type="submit" class="delete-account-button">Delete Account</button>
+                </form>
             </div>
         </div>
 {% endblock %}

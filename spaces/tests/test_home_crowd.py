@@ -44,8 +44,16 @@ class HomeCrowdAndAvailabilityCounterTests(TestCase):
         )
 
     def test_submitting_crowd_ratings_averages_over_last_hour_only(self):
+        from django.contrib.auth import get_user_model
+
+        User = get_user_model()
+        first_user = User.objects.create_user(username="rater_one")
+        second_user = User.objects.create_user(username="rater_two")
         url = reverse("rate_library_crowd", args=[self.library.pk])
+
+        self.client.force_login(first_user)
         self.client.post(url, {"score": "8"})
+        self.client.force_login(second_user)
         self.client.post(url, {"score": "4"})
 
         # An older rating from 2 hours ago should be excluded from the hourly average
@@ -58,11 +66,25 @@ class HomeCrowdAndAvailabilityCounterTests(TestCase):
         self.assertContains(response, "How crowded: 6.0 / 10 (2 reports this hour)")
 
     def test_invalid_crowd_score_is_rejected(self):
+        from django.contrib.auth import get_user_model
+
+        self.client.force_login(get_user_model().objects.create_user(username="validator"))
         url = reverse("rate_library_crowd", args=[self.library.pk])
         self.assertEqual(self.client.post(url, {"score": "0"}).status_code, 400)
         self.assertEqual(self.client.post(url, {"score": "11"}).status_code, 400)
         self.assertEqual(self.client.post(url, {"score": "abc"}).status_code, 400)
         self.assertEqual(CrowdRating.objects.count(), 0)
+
+    def test_anonymous_crowd_rating_requires_login(self):
+        url = reverse("rate_library_crowd", args=[self.library.pk])
+        post = self.client.post(url, {"score": "5"})
+        self.assertEqual(post.status_code, 302)
+        self.assertIn(reverse("account_login"), post["Location"])
+        self.assertEqual(CrowdRating.objects.count(), 0)
+
+        home = self.client.get(reverse("home"))
+        self.assertContains(home, f"to report how crowded {self.library.name} is right now.")
+        self.assertNotContains(home, 'class="crowd-scale"')
 
     def test_signed_in_repeat_rating_within_hour_overwrites_previous_and_anchors_redirect(self):
         from django.contrib.auth import get_user_model

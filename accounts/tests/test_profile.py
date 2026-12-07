@@ -99,3 +99,49 @@ class ProfilePageTests(GoogleLoginTestCase):
 
         self.assertContains(response, "Riley Reader")
         self.assertContains(response, "riley.reader@virginia.edu")
+
+    def test_user_can_delete_own_account_and_uploaded_picture(self):
+        import shutil
+        import tempfile
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+        from accounts.models import Profile
+
+        temp_dir = tempfile.mkdtemp()
+        try:
+            with override_settings(
+                MEDIA_ROOT=temp_dir,
+                STORAGES={
+                    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+                    "staticfiles": {
+                        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
+                    },
+                },
+            ):
+                delete_url = reverse("profile_delete")
+                anon = self.client.post(delete_url)
+                self.assertRedirects(anon, f"{settings.LOGIN_URL}?next={delete_url}")
+
+                user = self.sign_in(username="tempuser", email="temp@virginia.edu")
+                profile = Profile.for_user(user)
+                profile.picture.save(
+                    "avatar.png",
+                    SimpleUploadedFile("avatar.png", b"imgbytes", content_type="image/png"),
+                )
+                picture_name = profile.picture.name
+                self.assertTrue(profile.picture.storage.exists(picture_name))
+
+                self.assertEqual(self.client.get(delete_url).status_code, 405)
+
+                profile_page = self.client.get(reverse("profile"))
+                self.assertContains(profile_page, "Delete Account")
+
+                resp = self.client.post(delete_url, follow=True)
+                self.assertRedirects(resp, reverse("home"))
+                self.assertContains(resp, "Your account has been deleted.")
+                self.assertFalse(User.objects.filter(pk=user.pk).exists())
+                self.assertFalse(Profile.objects.filter(pk=profile.pk).exists())
+                self.assertFalse(profile.picture.storage.exists(picture_name))
+                self.assertNotIn("_auth_user_id", self.client.session)
+        finally:
+            shutil.rmtree(temp_dir, ignore_errors=True)

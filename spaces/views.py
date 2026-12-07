@@ -113,9 +113,10 @@ def home(request):
     )
 
 
+@login_required
 @require_POST
 def rate_library_crowd(request, pk):
-    """Record a 1–10 crowd rating for a library."""
+    """Record a 1–10 crowd rating for a library from a signed-in user."""
     library = get_object_or_404(Library, pk=pk)
     try:
         score = int(request.POST.get("score", ""))
@@ -126,66 +127,55 @@ def rate_library_crowd(request, pk):
 
     with transaction.atomic():
         updated_existing = False
-        if request.user.is_authenticated:
-            cutoff = timezone.now() - timedelta(hours=1)
-            existing_rating = (
-                CrowdRating.objects.filter(
-                    library=library,
-                    user=request.user,
-                    created_at__gte=cutoff,
-                )
-                .order_by("-created_at")
-                .first()
+        cutoff = timezone.now() - timedelta(hours=1)
+        existing_rating = (
+            CrowdRating.objects.filter(
+                library=library,
+                user=request.user,
+                created_at__gte=cutoff,
             )
-            if existing_rating is not None:
-                # Overwrite the user's recent rating rather than stacking repeats in the hour.
-                existing_rating.score = score
-                existing_rating.created_at = timezone.now()
-                existing_rating.save(update_fields=["score", "created_at"])
-                rating = existing_rating
-                updated_existing = True
-            else:
-                rating = CrowdRating.objects.create(
-                    library=library, user=request.user, score=score
-                )
+            .order_by("-created_at")
+            .first()
+        )
+        if existing_rating is not None:
+            # Overwrite the user's recent rating rather than stacking repeats in the hour.
+            existing_rating.score = score
+            existing_rating.created_at = timezone.now()
+            existing_rating.save(update_fields=["score", "created_at"])
+            rating = existing_rating
+            updated_existing = True
         else:
             rating = CrowdRating.objects.create(
-                library=library, user=None, score=score
+                library=library, user=request.user, score=score
             )
-        result = record_crowd_report(rating) if rating.user_id else None
+        result = record_crowd_report(rating)
 
     lead = "Updated your crowd rating to" if updated_existing else "Thanks! Recorded"
-    if result is None:
+    info = summary(request.user)
+    if result.earned:
         messages.success(
             request,
-            f"{lead} {score}/10 crowdedness for {library.name}.",
+            f"{lead} {score}/10 for {library.name}. "
+            "Another student confirmed a similar crowd level, so this "
+            "update is verified. "
+            f"You earned {result.earned} karma. "
+            f"Status: {info['badge']} ({info['points']} total).",
+        )
+    elif result.already_awarded:
+        messages.success(
+            request,
+            f"{lead} {score}/10 for {library.name}. "
+            "You already earned karma for a verified crowd report at this "
+            "library in the past hour. "
+            f"Status: {info['badge']} ({info['points']} karma).",
         )
     else:
-        info = summary(request.user)
-        if result.earned:
-            messages.success(
-                request,
-                f"{lead} {score}/10 for {library.name}. "
-                "Another student confirmed a similar crowd level, so this "
-                "update is verified. "
-                f"You earned {result.earned} karma. "
-                f"Status: {info['badge']} ({info['points']} total).",
-            )
-        elif result.already_awarded:
-            messages.success(
-                request,
-                f"{lead} {score}/10 for {library.name}. "
-                "You already earned karma for a verified crowd report at this "
-                "library in the past hour. "
-                f"Status: {info['badge']} ({info['points']} karma).",
-            )
-        else:
-            messages.success(
-                request,
-                f"{lead} {score}/10 for {library.name}. "
-                f"You'll earn {POINTS_FOR_VERIFIED_REPORT} karma when another "
-                "signed-in student confirms a similar level within the hour.",
-            )
+        messages.success(
+            request,
+            f"{lead} {score}/10 for {library.name}. "
+            f"You'll earn {POINTS_FOR_VERIFIED_REPORT} karma when another "
+            "signed-in student confirms a similar level within the hour.",
+        )
     return redirect(f"{reverse('home')}#library-{library.pk}")
 
 

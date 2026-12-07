@@ -1,6 +1,5 @@
-# Create your views here.
-
 from django.contrib import messages
+from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
@@ -47,3 +46,17 @@ def profile_picture_upload(request):
 
     # Re-read the profile so the page keeps showing the current picture.
     return _render_profile(request, Profile.for_user(request.user), picture_form=form)
+
+
+@login_required
+@require_POST
+def profile_delete(request):
+    """Allow a user to permanently delete their own account and uploaded picture."""
+    user = request.user
+    profile = Profile.objects.filter(user=user).first()
+    if profile and profile.picture:
+        profile.picture.delete(save=False)
+    logout(request)
+    user.delete()
+    messages.success(request, "Your account has been deleted.")
+    return redirect("home")

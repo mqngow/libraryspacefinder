@@ -174,6 +174,11 @@
     padding: 24px 35px;
     background: #f8fafc;
     border-top: 1px solid #e5e7eb;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
 }
 
 .back-button {
@@ -189,6 +194,21 @@
 
 .back-button:hover {
     background: #e57200;
+}
+
+.delete-account-button {
+    background: #9b1c1c;
+    color: white;
+    border: 0;
+    padding: 12px 20px;
+    border-radius: 7px;
+    font: inherit;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.delete-account-button:hover {
+    background: #7f1d1d;
 }
 
 @media (max-width: 600px) {

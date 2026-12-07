@@ -52,19 +52,18 @@ class KarmaRewardTests(TestCase):
         self.assertEqual(next_badge(100), (None, None))
 
     def test_anonymous_report_does_not_earn_karma(self):
-        response = self.client.post(
-            reverse("rate_library_crowd", args=[self.shannon.pk]),
-            {"score": "4"},
-            follow=True,
-        )
+        rate_url = reverse("rate_library_crowd", args=[self.shannon.pk])
+        post_response = self.client.post(rate_url, {"score": "4"})
 
-        self.assertContains(
-            response, "Thanks! Recorded 4/10 crowdedness for Edgar Shannon Library."
-        )
+        self.assertEqual(post_response.status_code, 302)
+        self.assertIn(reverse("account_login"), post_response["Location"])
+        self.assertEqual(CrowdRating.objects.count(), 0)
         self.assertEqual(KarmaAward.objects.count(), 0)
-        self.assertContains(response, "Log in to start earning karma")
-        self.assertNotContains(response, "Newcomer")
-        self.assertNotContains(response, reverse("profile"))
+
+        home_response = self.client.get(reverse("home"))
+        self.assertContains(home_response, "Log in to start earning karma")
+        self.assertNotContains(home_response, "Newcomer")
+        self.assertNotContains(home_response, reverse("profile"))
 
     def test_a_lone_report_waits_for_confirmation(self):
         response = self.rate(self.jordan_client, self.shannon, 4)

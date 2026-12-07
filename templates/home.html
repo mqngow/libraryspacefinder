@@ -107,15 +107,19 @@
                     </li>
                 </ul>
                 <p><a href="{% url 'library_detail' library.pk %}">See crowd levels by floor</a></p>
-                <form class="crowd-scale" method="post" action="{% url 'rate_library_crowd' library.pk %}">
-                    {% csrf_token %}
-                    <span class="crowd-label">How crowded is {{ library.name }} right now? (1 = empty, 10 = packed):</span>
-                    <div class="crowd-buttons">
-                        {% for n in crowd_scale %}
-                            <button class="crowd-btn" type="submit" name="score" value="{{ n }}">{{ n }}</button>
-                        {% endfor %}
-                    </div>
-                </form>
+                {% if user.is_authenticated %}
+                    <form class="crowd-scale" method="post" action="{% url 'rate_library_crowd' library.pk %}">
+                        {% csrf_token %}
+                        <span class="crowd-label">How crowded is {{ library.name }} right now? (1 = empty, 10 = packed):</span>
+                        <div class="crowd-buttons">
+                            {% for n in crowd_scale %}
+                                <button class="crowd-btn" type="submit" name="score" value="{{ n }}">{{ n }}</button>
+                            {% endfor %}
+                        </div>
+                    </form>
+                {% else %}
+                    <p class="note" style="margin-top: 12px;"><a href="{% url 'account_login' %}?next={{ request.path|urlencode }}">Sign in</a> to report how crowded {{ library.name }} is right now.</p>
+                {% endif %}
             </article>
         {% endfor %}
     </div>
