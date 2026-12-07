@@ -125,24 +125,47 @@ def rate_library_crowd(request, pk):
         return HttpResponseBadRequest("Choose a score from 1 to 10.")
 
     with transaction.atomic():
-        rating = CrowdRating.objects.create(
-            library=library,
-            user=request.user if request.user.is_authenticated else None,
-            score=score,
-        )
+        updated_existing = False
+        if request.user.is_authenticated:
+            cutoff = timezone.now() - timedelta(hours=1)
+            existing_rating = (
+                CrowdRating.objects.filter(
+                    library=library,
+                    user=request.user,
+                    created_at__gte=cutoff,
+                )
+                .order_by("-created_at")
+                .first()
+            )
+            if existing_rating is not None:
+                # Overwrite the user's recent rating rather than stacking repeats in the hour.
+                existing_rating.score = score
+                existing_rating.created_at = timezone.now()
+                existing_rating.save(update_fields=["score", "created_at"])
+                rating = existing_rating
+                updated_existing = True
+            else:
+                rating = CrowdRating.objects.create(
+                    library=library, user=request.user, score=score
+                )
+        else:
+            rating = CrowdRating.objects.create(
+                library=library, user=None, score=score
+            )
         result = record_crowd_report(rating) if rating.user_id else None
 
+    lead = "Updated your crowd rating to" if updated_existing else "Thanks! Recorded"
     if result is None:
         messages.success(
             request,
-            f"Thanks! Recorded {score}/10 crowdedness for {library.name}.",
+            f"{lead} {score}/10 crowdedness for {library.name}.",
         )
     else:
         info = summary(request.user)
         if result.earned:
             messages.success(
                 request,
-                f"Thanks! Recorded {score}/10 for {library.name}. "
+                f"{lead} {score}/10 for {library.name}. "
                 "Another student confirmed a similar crowd level, so this "
                 "update is verified. "
                 f"You earned {result.earned} karma. "
@@ -151,7 +174,7 @@ def rate_library_crowd(request, pk):
         elif result.already_awarded:
             messages.success(
                 request,
-                f"Thanks! Recorded {score}/10 for {library.name}. "
+                f"{lead} {score}/10 for {library.name}. "
                 "You already earned karma for a verified crowd report at this "
                 "library in the past hour. "
                 f"Status: {info['badge']} ({info['points']} karma).",
@@ -159,11 +182,11 @@ def rate_library_crowd(request, pk):
         else:
             messages.success(
                 request,
-                f"Thanks! Recorded {score}/10 for {library.name}. "
+                f"{lead} {score}/10 for {library.name}. "
                 f"You'll earn {POINTS_FOR_VERIFIED_REPORT} karma when another "
                 "signed-in student confirms a similar level within the hour.",
             )
-    return redirect("home")
+    return redirect(f"{reverse('home')}#library-{library.pk}")
 
 
 # Floor crowd reports older than this no longer count toward the current status.
@@ -178,7 +201,7 @@ def floor_statuses(library):
     """
     cutoff = timezone.now() - FLOOR_CROWD_WINDOW
     recent = list(library.floor_reports.filter(created_at__gte=cutoff))  # newest first
-    floors = library.spaces.order_by("floor").values_list("floor", flat=True).distinct()
+    floors = library.floor_names()
 
     statuses = []
     for floor in floors:
@@ -217,7 +240,7 @@ def report_floor_crowd(request, pk):
     level = request.POST.get("level", "")
     if level not in FloorCrowdReport.Level.values:
         return HttpResponseBadRequest("Unknown crowd level.")
-    if not library.spaces.filter(floor=floor).exists():
+    if floor not in library.floor_names():
         return HttpResponseBadRequest("Unknown floor.")
 
     report = FloorCrowdReport.objects.create(

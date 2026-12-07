@@ -89,3 +89,22 @@ class FloorCrowdTests(TestCase):
         response = self.client.get(reverse("home"))
         self.assertContains(response, "Updated 0\xa0minutes ago")
         self.assertContains(response, self.detail_url)
+
+    def test_clemons_library_lists_all_four_floors_and_accepts_reports(self):
+        clemons = Library.objects.get(name="Clemons Library")
+        detail = reverse("library_detail", args=[clemons.pk])
+        response = self.client.get(detail)
+        for floor_num in ("1", "2", "3", "4"):
+            self.assertContains(response, f"Floor {floor_num}")
+
+        self.client.force_login(self.riley)
+        post = self.client.post(
+            reverse("report_floor_crowd", args=[clemons.pk]),
+            {"floor": "4", "level": "busy"},
+        )
+        self.assertRedirects(post, detail)
+        self.assertTrue(
+            FloorCrowdReport.objects.filter(
+                library=clemons, floor="4", user=self.riley, level="busy"
+            ).exists()
+        )

@@ -7,6 +7,11 @@ from accounts.models import is_uva_verified
 
 
 class Library(models.Model):
+    # Libraries whose non-reservable floors aren't represented in seeded Space rows.
+    LIBRARY_FLOORS = {
+        "Clemons Library": ["1", "2", "3", "4"],
+    }
+
     name = models.CharField(max_length=200)
     location = models.CharField(max_length=200)
 
@@ -15,6 +20,14 @@ class Library(models.Model):
 
     def __str__(self):
         return self.name
+
+    def floor_names(self):
+        """Return distinct floor labels in sorted order, including non-reservable floors."""
+        floors = set(
+            self.spaces.order_by("floor").values_list("floor", flat=True).distinct()
+        )
+        floors.update(self.LIBRARY_FLOORS.get(self.name, []))
+        return sorted(floors)
 
 
 class Space(models.Model):

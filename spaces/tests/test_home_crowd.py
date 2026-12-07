@@ -63,3 +63,22 @@ class HomeCrowdAndAvailabilityCounterTests(TestCase):
         self.assertEqual(self.client.post(url, {"score": "11"}).status_code, 400)
         self.assertEqual(self.client.post(url, {"score": "abc"}).status_code, 400)
         self.assertEqual(CrowdRating.objects.count(), 0)
+
+    def test_signed_in_repeat_rating_within_hour_overwrites_previous_and_anchors_redirect(self):
+        from django.contrib.auth import get_user_model
+
+        user = get_user_model().objects.create_user(username="clemons_rater")
+        self.client.force_login(user)
+        url = reverse("rate_library_crowd", args=[self.library.pk])
+
+        first = self.client.post(url, {"score": "3"})
+        self.assertEqual(first.status_code, 302)
+        self.assertEqual(first["Location"], f"{reverse('home')}#library-{self.library.pk}")
+
+        second = self.client.post(url, {"score": "8"}, follow=True)
+        self.assertEqual(CrowdRating.objects.filter(library=self.library, user=user).count(), 1)
+        self.assertEqual(CrowdRating.objects.get(library=self.library, user=user).score, 8)
+        self.assertContains(second, f"Updated your crowd rating to 8/10 for {self.library.name}.")
+        self.assertContains(second, f'id="library-{self.library.pk}"')
+        self.assertContains(second, "8.0 / 10 (1 report this hour)")
+        self.assertRegex(second.content.decode(), r"Updated 0\xa0minutes ago \(\d{1,2}:\d{2} [AP]M\)")

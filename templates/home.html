@@ -84,7 +84,7 @@
 
     <div class="cards">
         {% for library in libraries %}
-            <article class="card" style="box-shadow: none; border: 1px solid #e5e7eb;">
+            <article id="library-{{ library.pk }}" class="card" style="box-shadow: none; border: 1px solid #e5e7eb;">
                 <h3><a href="{% url 'space_list' %}?q={{ library.name|urlencode }}">{{ library.name }}</a></h3>
                 <p class="location">{{ library.location }}</p>
                 <ul class="meta">
@@ -100,7 +100,7 @@
                     <li>
                         {% if library.crowd_avg %}
                             How crowded: {{ library.crowd_avg|floatformat:1 }} / 10 ({{ library.crowd_count }} report{{ library.crowd_count|pluralize }} this hour)
-                            · Updated {{ library.crowd_updated_at|timesince }} ago
+                            · Updated {{ library.crowd_updated_at|timesince }} ago ({{ library.crowd_updated_at|date:"g:i A" }})
                         {% else %}
                             How crowded: No reports in the past hour
                         {% endif %}
