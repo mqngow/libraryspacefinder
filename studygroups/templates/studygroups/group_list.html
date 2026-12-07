@@ -297,7 +297,7 @@
                         <h3 class="thread-heading">Sent Invitations</h3>
                         {% for inv in sent_invitations %}
                             <p class="thread-meta">
-                                To {{ inv.recipient_label }} ({{ inv.course_code }}) — {{ inv.get_status_display }}
+                                To {{ inv.recipient_label }} ({{ inv.course_code }}): {{ inv.get_status_display }}
                                 {% if inv.conversation %} · <a href="{% url 'conversation_detail' inv.conversation.pk %}">Open chat</a>{% endif %}
                             </p>
                         {% endfor %}

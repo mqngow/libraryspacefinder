@@ -11,10 +11,13 @@ libraryspacefinder/   Django project package
   settings.py         settings, driven by the environment variables below
   urls.py             URL routes
   wsgi.py, asgi.py    server entry points
-accounts/             profile page, plus the tests for login, logout, profile and roles
-spaces/               library spaces, closures and condition-report threads
+accounts/             profile page, karma rewards, and auth/role tests
 announcements/        announcements administrators post for every visitor
-templates/            project-wide templates (home page)
+messaging/            direct messages, group threads, and spam reports
+spaces/               library spaces, live LibCal availability, closures, and condition reports
+studygroups/          course-based study groups, sessions, partners, and invitations
+static/               shared CSS and JavaScript assets
+templates/            shared base layout, home page, and allauth templates
 scripts/              smoke_test.py, run against a running site
 manage.py             Django management commands
 requirements.txt      pinned dependencies
@@ -53,44 +56,11 @@ After installing a new package, run `pip freeze > requirements.txt` and commit t
 | `GOOGLE_CLIENT_ID` | unset, Google login cannot complete | set as a config var |
 | `GOOGLE_CLIENT_SECRET` | unset, Google login cannot complete | set as a config var |
 
-## Amazon S3 Storage (Sprint 4)
+## Amazon S3 storage
 
-Library Space Finder uses **Amazon S3** to store uploaded images and documents permanently instead of relying on Heroku's temporary filesystem.
+Uploaded images (profile pictures and condition report photos) are saved locally under `media/` during development and stored privately on Amazon S3 (region `us-east-2`) in production via `django-storages` and `boto3`. Files are served using temporary SigV4 signed URLs so buckets stay private. Static CSS and JavaScript files in `static/` continue to be served by WhiteNoise.
 
-### Configuration
-
-- **S3 Region:** `us-east-2` (Ohio)
-- **Storage:** `django-storages` and `boto3`
-- **IAM:** Dedicated user with limited upload, read, and delete permissions
-- **Security:** Private bucket with signed URLs for file retrieval
-
-### Required Heroku Config Vars
-
-| Variable | Purpose |
-|---|---|
-| `AWS_ACCESS_KEY_ID` | AWS authentication |
-| `AWS_SECRET_ACCESS_KEY` | AWS authentication |
-| `AWS_STORAGE_BUCKET_NAME` | S3 bucket name |
-| `AWS_S3_REGION_NAME` | AWS region |
-
-### Storage Behavior
-
-- **Local development:** Files stored locally.
-- **Heroku production:** Uploaded files stored in S3 under `media/`.
-- **Static files:** WhiteNoise continues serving CSS and JavaScript.
-- **Static storage:** With `DEBUG` off (Heroku and the CI deploy check), WhiteNoise serves the hashed files from `collectstatic`. Local runs and the test suite use plain storage, so they need no `collectstatic`.
-
-### Testing
-
-S3 integration was successfully tested through the Heroku Django shell:
-
-- Upload (`PutObject`) — Passed
-- Retrieve (`GetObject`) — Passed
-- Delete (`DeleteObject`) — Passed
-
-The CI configuration was also updated, and all 60 Django tests passed locally. GitHub Actions checks and Heroku deployment succeeded.
-
-**Security:** AWS credentials are stored in Heroku Config Vars and must never be committed to GitHub. Student-facing upload features require separate file validation and authorization checks.
+Setting `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_STORAGE_BUCKET_NAME`, and `AWS_S3_REGION_NAME` enables S3 automatically; on Heroku, missing any of these raises a startup error so uploads never fall back to ephemeral dyno storage. Never commit AWS keys to the repository.
 
 ## Tests
 
@@ -98,7 +68,7 @@ The CI configuration was also updated, and all 60 Django tests passed locally. G
 python manage.py test
 ```
 
-The suite lives in `accounts/tests/`, `spaces/tests/`, `announcements/tests/` and `libraryspacefinder/tests/` and covers Google login and logout, the profile page, role display, admin permissions, spaces and condition reports, announcements, and the S3 storage settings Heroku runs with. It needs no Google credentials: the sign-in tests run the real login flow and fake only Google's token response.
+The suite lives in `accounts/tests/`, `announcements/tests/`, `libraryspacefinder/tests/`, `messaging/tests/`, `spaces/tests/`, and `studygroups/tests/`. It covers Google login and logout, profiles and karma rewards, role permissions, spaces and live availability scraping, closures, condition reports, messaging and moderation reports, study groups and sessions, announcements, and S3 storage configuration. The sign-in tests run the real login flow and mock only Google's token response.
 
 ## Announcements
 
