@@ -7,7 +7,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from accounts.models import is_uva_verified
+from accounts.models import is_verified_user
 from spaces.models import display_name
 
 from .forms import StudyGroupForm, StudyPartnerListingForm, StudySessionForm
@@ -101,8 +101,7 @@ def _render_group_list(
 
     partner_qs = (
         StudyPartnerListing.objects.filter(is_active=True)
-        .select_related("user")
-        .prefetch_related("user__emailaddress_set")
+        .select_related("user__profile")
     )
     if request.user.is_authenticated:
         partner_qs = partner_qs.exclude(user=request.user)
@@ -115,7 +114,7 @@ def _render_group_list(
     partner_listings = list(partner_qs)
     for listing in partner_listings:
         listing.display_label = display_name(listing.user)
-        listing.is_verified = is_uva_verified(listing.user)
+        listing.is_verified = is_verified_user(listing.user)
 
     if request.user.is_authenticated:
         member_group_ids = set(request.user.study_groups.values_list("pk", flat=True))
@@ -234,7 +233,7 @@ def _render_group_detail(
         {
             "user": u,
             "label": display_name(u),
-            "verified": is_uva_verified(u),
+            "verified": is_verified_user(u),
         }
         for u in group.members.all()
     ]
@@ -273,7 +272,7 @@ def _render_group_detail(
 def group_detail(request, pk):
     group = get_object_or_404(
         StudyGroup.objects.select_related("creator", "conversation").prefetch_related(
-            "members__emailaddress_set"
+            "members__profile"
         ),
         pk=pk,
     )
@@ -359,7 +358,7 @@ def session_create(request):
 def group_session_create(request, pk):
     group = get_object_or_404(
         StudyGroup.objects.select_related("creator", "conversation").prefetch_related(
-            "members__emailaddress_set"
+            "members__profile"
         ),
         pk=pk,
     )

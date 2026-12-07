@@ -32,10 +32,10 @@
                             Student
                         {% endif %}
                     </span>
-                    {% if uva_verified %}
-                        <span class="role-badge">UVA verified</span>
+                    {% if is_verified %}
+                        <span class="role-badge">Verified</span>
                     {% else %}
-                        <span class="unverified-badge">Unverified email</span>
+                        <span class="unverified-badge">Unverified</span>
                     {% endif %}
                     {% if karma %}
                         <span class="role-badge">{{ karma.badge }}</span>
@@ -114,12 +114,12 @@
                     </div>
 
                     <div>
-                        <div class="detail-label">UVA Verification</div>
+                        <div class="detail-label">Account Verification</div>
                         <div class="detail-value">
-                            {% if uva_verified %}
-                                Verified @virginia.edu account
+                            {% if is_verified %}
+                                Verified account
                             {% else %}
-                                Unverified: sign in with a @virginia.edu Google account to verify your UVA email.
+                                Not verified yet. <a href="{% url 'inbox' %}">Message an administrator</a> to request verification.
                             {% endif %}
                         </div>
                     </div>

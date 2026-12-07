@@ -115,7 +115,7 @@
                 {% for m in members %}
                     <li>
                         {{ m.label }}
-                        {% if m.verified %}<span class="verified">UVA verified</span>{% endif %}
+                        {% if m.verified %}<span class="verified">Verified</span>{% endif %}
                         {% if m.user.pk == group.creator_id %} (Creator){% endif %}
                     </li>
                 {% empty %}

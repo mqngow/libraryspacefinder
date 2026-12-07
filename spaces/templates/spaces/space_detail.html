@@ -43,7 +43,7 @@
                 <ul class="meta">
                     <li>{{ report.get_category_display }}</li>
                 </ul>
-                <p class="thread-meta">{{ report.author_label }}{% if report.author_verified %} <span class="verified">UVA verified</span>{% endif %} ·{{ report.created_at|date:"M j, Y, g:i a" }}</p>
+                <p class="thread-meta">{{ report.author_label }}{% if report.author_verified %} <span class="verified">Verified</span>{% endif %} ·{{ report.created_at|date:"M j, Y, g:i a" }}</p>
                 <p class="description">{{ report.body|linebreaksbr }}</p>
                 {% if report.image %}
                     <a href="{{ report.image.url }}" target="_blank" rel="noopener">
@@ -59,7 +59,7 @@
                 <div class="replies">
                     {% for reply in report.replies.all %}
                         <div class="reply" id="reply-{{ reply.pk }}">
-                            <p class="reply-meta">{{ reply.author_label }}{% if reply.author_verified %} <span class="verified">UVA verified</span>{% endif %} ·{{ reply.created_at|date:"M j, Y, g:i a" }}</p>
+                            <p class="reply-meta">{{ reply.author_label }}{% if reply.author_verified %} <span class="verified">Verified</span>{% endif %} ·{{ reply.created_at|date:"M j, Y, g:i a" }}</p>
                             <p class="description">{{ reply.body|linebreaksbr }}</p>
                         </div>
                     {% empty %}

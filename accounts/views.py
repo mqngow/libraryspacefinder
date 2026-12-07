@@ -6,7 +6,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
 from .forms import ProfilePictureForm
-from .models import Profile, is_uva_verified
+from .models import Profile, is_verified_user
 
 
 def _render_profile(request, profile, picture_form=None):
@@ -16,7 +16,7 @@ def _render_profile(request, profile, picture_form=None):
         {
             "profile": profile,
             "picture_form": picture_form or ProfilePictureForm(),
-            "uva_verified": is_uva_verified(request.user),
+            "is_verified": is_verified_user(request.user),
             "karma_awards": request.user.karma_awards.select_related("library")[:8],
         },
     )

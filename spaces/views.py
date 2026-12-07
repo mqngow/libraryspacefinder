@@ -464,10 +464,8 @@ def _render_space_detail(
     request, space, report_form=None, reply_form=None, reply_report_id=None
 ):
     reports = list(
-        space.condition_reports.select_related("author").prefetch_related(
-            # Email addresses decide the "UVA verified" pill beside each author.
-            "author__emailaddress_set",
-            "replies__author__emailaddress_set",
+        space.condition_reports.select_related("author__profile").prefetch_related(
+            "replies__author__profile",
         )
     )
     for report in reports:

@@ -1,29 +1,25 @@
 from django.conf import settings
 from django.db import models
 
-UVA_EMAIL_DOMAIN = "@virginia.edu"
-
-
-def is_uva_verified(user):
-    """True when the user has a verified @virginia.edu address, which Google
-    sign-in with a UVA account records."""
+def is_verified_user(user):
+    """True when an administrator has marked this user's profile as verified."""
     if not user.is_authenticated:
         return False
-    # .all() so a prefetch of emailaddress_set is reused instead of a new query.
-    return any(
-        address.verified and address.email.lower().endswith(UVA_EMAIL_DOMAIN)
-        for address in user.emailaddress_set.all()
-    )
+    try:
+        return bool(user.profile.is_verified)
+    except Profile.DoesNotExist:
+        return False
 
 
 class Profile(models.Model):
-    """Extra per-user data, such as the profile picture."""
+    """Extra per-user data, such as verification status and profile picture."""
 
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name="profile",
     )
+    is_verified = models.BooleanField("Verified", default=False)
     # Stored in S3 in production (see STORAGES in settings.py), locally otherwise.
     picture = models.ImageField(
         "Profile picture", upload_to="profile_pictures/", blank=True

@@ -3,7 +3,7 @@ from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
-from accounts.models import is_uva_verified
+from accounts.models import is_verified_user
 
 
 class Library(models.Model):
@@ -192,7 +192,7 @@ class ConditionReport(models.Model):
 
     @property
     def author_verified(self):
-        return is_uva_verified(self.author)
+        return is_verified_user(self.author)
 
     def can_delete(self, user):
         """Authors may delete their own threads; staff may delete any thread."""
@@ -234,7 +234,7 @@ class ConditionReply(models.Model):
 
     @property
     def author_verified(self):
-        return is_uva_verified(self.author)
+        return is_verified_user(self.author)
 
 
 class CrowdRating(models.Model):
