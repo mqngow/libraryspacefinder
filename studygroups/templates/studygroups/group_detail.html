@@ -146,6 +146,13 @@
             {% else %}
                 <a class="button" href="{% url 'account_login' %}?next={{ request.path|urlencode }}">Sign in to join</a>
             {% endif %}
+            {% if can_manage_group %}
+                <button class="button-secondary" type="button" data-open-modal="modal-edit-group">Edit group</button>
+                <form method="post" action="{% url 'study_group_delete' group.pk %}" onsubmit="return confirm('Delete this study group and all its sessions?');">
+                    {% csrf_token %}
+                    <button class="button-secondary" type="submit">Delete group</button>
+                </form>
+            {% endif %}
         </div>
     </section>
 
@@ -276,6 +283,45 @@
                     </div>
                     <div class="form-actions">
                         <button class="button" type="submit">Post group session</button>
+                        <button class="button-secondary" type="button" data-close-modal>Cancel</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    {% endif %}
+
+    {% if can_manage_group %}
+        <div id="modal-edit-group" class="modal-backdrop{% if open_modal == 'edit-group' %} open{% endif %}" role="dialog" aria-modal="true" aria-labelledby="modal-edit-group-title">
+            <div class="modal">
+                <div class="modal-header">
+                    <h2 id="modal-edit-group-title">Edit Study Group</h2>
+                    <button type="button" class="modal-close" data-close-modal aria-label="Close modal">&times;</button>
+                </div>
+                <form method="post" action="{% url 'study_group_edit' group.pk %}">
+                    {% csrf_token %}
+                    {{ edit_form.non_field_errors }}
+                    <div class="field">
+                        <label for="{{ edit_form.name.id_for_label }}">Group name</label>
+                        {{ edit_form.name }}
+                        {{ edit_form.name.errors }}
+                    </div>
+                    <div class="field">
+                        <label for="{{ edit_form.course_code.id_for_label }}">Course code</label>
+                        {{ edit_form.course_code }}
+                        {{ edit_form.course_code.errors }}
+                    </div>
+                    <div class="field">
+                        <label for="{{ edit_form.course_name.id_for_label }}">Course title (optional)</label>
+                        {{ edit_form.course_name }}
+                        {{ edit_form.course_name.errors }}
+                    </div>
+                    <div class="field">
+                        <label for="{{ edit_form.description.id_for_label }}">Description</label>
+                        {{ edit_form.description }}
+                        {{ edit_form.description.errors }}
+                    </div>
+                    <div class="form-actions">
+                        <button class="button" type="submit">Save changes</button>
                         <button class="button-secondary" type="button" data-close-modal>Cancel</button>
                     </div>
                 </form>

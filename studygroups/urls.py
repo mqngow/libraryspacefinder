@@ -24,6 +24,8 @@ urlpatterns = [
         name="study_invitation_respond",
     ),
     path("<int:pk>/", views.group_detail, name="study_group_detail"),
+    path("<int:pk>/edit/", views.group_edit, name="study_group_edit"),
+    path("<int:pk>/delete/", views.group_delete, name="study_group_delete"),
     path("<int:pk>/join/", views.group_join, name="study_group_join"),
     path("<int:pk>/leave/", views.group_leave, name="study_group_leave"),
     path(

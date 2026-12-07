@@ -53,6 +53,24 @@ class StudyGroupForm(forms.ModelForm):
     def clean_description(self):
         return self.cleaned_data["description"].strip()
 
+    def clean(self):
+        cleaned = super().clean()
+        name = cleaned.get("name")
+        course_code = cleaned.get("course_code")
+        if name and course_code:
+            existing = StudyGroup.objects.filter(
+                course_code__iexact=course_code,
+                name__iexact=name,
+            )
+            if self.instance.pk:
+                existing = existing.exclude(pk=self.instance.pk)
+            if existing.exists():
+                self.add_error(
+                    "name",
+                    "A study group with this course code and name already exists.",
+                )
+        return cleaned
+
 
 class StudySessionForm(forms.ModelForm):
     starts_at = forms.DateTimeField(

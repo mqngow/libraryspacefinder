@@ -2,7 +2,7 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q
-from django.http import HttpResponseBadRequest
+from django.http import HttpResponseBadRequest, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -221,7 +221,15 @@ def group_create(request):
     return _render_group_list(request, group_form=form, open_modal="create-group")
 
 
-def _render_group_detail(request, group, session_form=None, open_modal=""):
+def _can_manage_group(user, group):
+    return user.is_authenticated and (
+        user.is_staff or group.creator_id == user.id
+    )
+
+
+def _render_group_detail(
+    request, group, session_form=None, edit_form=None, open_modal=""
+):
     members = [
         {
             "user": u,
@@ -251,11 +259,13 @@ def _render_group_detail(request, group, session_form=None, open_modal=""):
             "group": group,
             "members": members,
             "is_member": group.is_member(request.user),
+            "can_manage_group": _can_manage_group(request.user, group),
             "group_sessions": group_sessions,
             "rsvped_session_ids": rsvped_session_ids,
             "active_tab": active_tab,
             "open_modal": open_modal,
             "session_form": session_form or StudySessionForm(group=group),
+            "edit_form": edit_form or StudyGroupForm(instance=group),
         },
     )
 
@@ -268,6 +278,38 @@ def group_detail(request, pk):
         pk=pk,
     )
     return _render_group_detail(request, group)
+
+
+@login_required
+@require_POST
+def group_edit(request, pk):
+    group = get_object_or_404(StudyGroup, pk=pk)
+    if not _can_manage_group(request.user, group):
+        return HttpResponseForbidden(
+            "Only the group creator or staff can edit this group."
+        )
+    form = StudyGroupForm(request.POST, instance=group)
+    if form.is_valid():
+        form.save()
+        messages.success(request, f"Updated study group {group.name}.")
+        return redirect("study_group_detail", pk=group.pk)
+    return _render_group_detail(
+        request, group, edit_form=form, open_modal="edit-group"
+    )
+
+
+@login_required
+@require_POST
+def group_delete(request, pk):
+    group = get_object_or_404(StudyGroup, pk=pk)
+    if not _can_manage_group(request.user, group):
+        return HttpResponseForbidden(
+            "Only the group creator or staff can delete this group."
+        )
+    group_name = group.name
+    group.delete()
+    messages.success(request, f"Deleted study group {group_name}.")
+    return redirect("study_group_list")
 
 
 @login_required

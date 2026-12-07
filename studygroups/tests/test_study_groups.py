@@ -148,3 +148,77 @@ class StudyGroupTests(TestCase):
             response,
             '<div id="modal-create-group" class="modal-backdrop open"',
         )
+
+    def test_duplicate_study_group_is_rejected_case_insensitively(self):
+        StudyGroup.objects.create(
+            name="Midterm Prep",
+            course_code="CS 3240",
+            creator=self.creator,
+        )
+        self.client.force_login(self.classmate)
+        response = self.client.post(
+            reverse("study_group_create"),
+            {"name": "midterm prep", "course_code": "cs3240"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(StudyGroup.objects.count(), 1)
+        self.assertContains(response, "already exists")
+        self.assertContains(
+            response,
+            '<div id="modal-create-group" class="modal-backdrop open"',
+        )
+
+    def test_creator_and_staff_can_edit_and_delete_group_while_non_creators_forbidden(self):
+        group = StudyGroup.objects.create(
+            name="Finals Review",
+            course_code="CS 3240",
+            creator=self.creator,
+        )
+        staff = User.objects.create_user(
+            username="librarian", email="lib@virginia.edu", is_staff=True
+        )
+
+        # Non-creator classmate cannot see manage buttons or POST to edit/delete.
+        self.client.force_login(self.classmate)
+        detail = self.client.get(reverse("study_group_detail", args=[group.pk]))
+        self.assertNotContains(detail, "Edit group")
+        self.assertNotContains(detail, "Delete group")
+        self.assertEqual(
+            self.client.post(
+                reverse("study_group_edit", args=[group.pk]),
+                {"name": "Hijacked", "course_code": "CS 3240"},
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(reverse("study_group_delete", args=[group.pk])).status_code,
+            403,
+        )
+
+        # Creator can edit the group.
+        self.client.force_login(self.creator)
+        creator_detail = self.client.get(reverse("study_group_detail", args=[group.pk]))
+        self.assertContains(creator_detail, "Edit group")
+        self.assertContains(creator_detail, "Delete group")
+        edit_resp = self.client.post(
+            reverse("study_group_edit", args=[group.pk]),
+            {
+                "name": "Finals Review Updated",
+                "course_code": "CS 3240",
+                "course_name": "Software Engineering",
+                "description": "Updated focus areas.",
+            },
+            follow=True,
+        )
+        self.assertRedirects(edit_resp, reverse("study_group_detail", args=[group.pk]))
+        group.refresh_from_db()
+        self.assertEqual(group.name, "Finals Review Updated")
+
+        # Staff can delete the group cleanly.
+        self.client.force_login(staff)
+        del_resp = self.client.post(
+            reverse("study_group_delete", args=[group.pk]), follow=True
+        )
+        self.assertRedirects(del_resp, reverse("study_group_list"))
+        self.assertFalse(StudyGroup.objects.filter(pk=group.pk).exists())
+        self.assertContains(del_resp, "Deleted study group Finals Review Updated.")
