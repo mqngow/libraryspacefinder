@@ -1,3 +1,6 @@
+from datetime import datetime, timezone as dt_timezone
+
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
@@ -170,3 +173,20 @@ class BroadcastAndGroupConversationTests(TestCase):
         )
         self.assertRedirects(reply, reverse("conversation_detail", args=[conv.pk]))
         self.assertEqual(conv.messages.count(), 2)
+
+    def test_message_timestamps_render_in_eastern_time(self):
+        self.assertEqual(settings.TIME_ZONE, "America/New_York")
+        self.client.force_login(self.admin)
+        conv = Conversation.objects.create(is_broadcast=True, title="Timezone Check")
+        msg = DirectMessage.objects.create(
+            conversation=conv,
+            sender=self.admin,
+            body="Afternoon check-in",
+        )
+        # 19:15 UTC corresponds to 3:15 p.m. EDT (America/New_York) in July.
+        DirectMessage.objects.filter(pk=msg.pk).update(
+            created_at=datetime(2026, 7, 15, 19, 15, tzinfo=dt_timezone.utc)
+        )
+        detail = self.client.get(reverse("conversation_detail", args=[conv.pk]))
+        self.assertContains(detail, "3:15 p.m.")
+        self.assertNotContains(detail, "7:15 p.m.")
