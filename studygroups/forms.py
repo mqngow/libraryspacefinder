@@ -15,7 +15,13 @@ DATETIME_FORMATS = ["%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M", "%Y-%m-%d %H:%M:%S"]
 class StudyGroupForm(forms.ModelForm):
     class Meta:
         model = StudyGroup
-        fields = ["name", "course_code", "course_name", "description"]
+        fields = [
+            "name",
+            "course_code",
+            "course_name",
+            "description",
+            "is_silent_working",
+        ]
         widgets = {
             "name": forms.TextInput(
                 attrs={"class": "input", "placeholder": "e.g. CS 3240 Exam Prep"}

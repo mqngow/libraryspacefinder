@@ -19,6 +19,10 @@ class StudyGroup(models.Model):
     course_code = models.CharField("Course code", max_length=32)
     course_name = models.CharField("Course name", max_length=200, blank=True)
     description = models.TextField(max_length=2000, blank=True)
+    is_silent_working = models.BooleanField(
+        "Silent working / Accountability",
+        default=False,
+    )
     creator = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -83,6 +87,7 @@ class StudySession(models.Model):
         PROJECT = "project", "Project work group"
         EXAM_PREP = "exam_prep", "Exam prep"
         PROBLEM_SET = "problem_set", "Problem sets"
+        SILENT_WORK = "silent_work", "Silent working / Accountability"
         GENERAL = "general", "General study"
 
     group = models.ForeignKey(

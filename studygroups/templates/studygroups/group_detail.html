@@ -15,6 +15,9 @@
         <ul class="meta">
             <li>{{ group.course_code }}{% if group.course_name %} – {{ group.course_name }}{% endif %}</li>
             <li>{{ members|length }} member{{ members|length|pluralize }}</li>
+            {% if group.is_silent_working %}
+                <li class="silent-badge">Silent working / Accountability</li>
+            {% endif %}
         </ul>
         {% if group.description %}
             <p class="description">{{ group.description|linebreaksbr }}</p>
@@ -212,6 +215,11 @@
                         <label for="{{ edit_form.description.id_for_label }}">Description</label>
                         {{ edit_form.description }}
                         {{ edit_form.description.errors }}
+                    </div>
+                    <div class="field">
+                        <label>
+                            {{ edit_form.is_silent_working }} {{ edit_form.is_silent_working.label }}
+                        </label>
                     </div>
                     <div class="form-actions">
                         <button class="button" type="submit">Save changes</button>

@@ -69,6 +69,7 @@ def _render_group_list(
     q = request.GET.get("q", "").strip()
     course = request.GET.get("course", "").strip()
     session_type = request.GET.get("session_type", "").strip()
+    silent_only = request.GET.get("silent") in ("1", "on", "true")
     if session_type not in StudySession.SessionType.values:
         session_type = ""
 
@@ -81,6 +82,8 @@ def _render_group_list(
         groups = groups.filter(
             _course_query_filter(q, text_fields=("name", "description"))
         )
+    if silent_only:
+        groups = groups.filter(is_silent_working=True)
     groups = list(groups)
 
     now = timezone.now()
@@ -97,6 +100,11 @@ def _render_group_list(
         )
     if session_type:
         sessions = sessions.filter(session_type=session_type)
+    if silent_only:
+        sessions = sessions.filter(
+            Q(session_type=StudySession.SessionType.SILENT_WORK)
+            | Q(group__is_silent_working=True)
+        )
     sessions = list(sessions)
 
     partner_qs = (
@@ -180,6 +188,7 @@ def _render_group_list(
             "query": q,
             "course_filter": course,
             "session_type": session_type,
+            "silent_only": silent_only,
             "session_types": StudySession.SessionType.choices,
             "member_group_ids": member_group_ids,
             "rsvped_session_ids": rsvped_session_ids,

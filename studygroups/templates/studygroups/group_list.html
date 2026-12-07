@@ -44,8 +44,14 @@
                     {% endfor %}
                 </select>
             </div>
+            <div>
+                <label class="toggle-filter" for="silent">
+                    <input id="silent" type="checkbox" name="silent" value="1" {% if silent_only %}checked{% endif %} onchange="this.form.submit()">
+                    Silent working only
+                </label>
+            </div>
             <button class="button" type="submit">Search</button>
-            {% if query or course_filter or session_type %}
+            {% if query or course_filter or session_type or silent_only %}
                 <a class="button-secondary" href="{% url 'study_group_list' %}">Clear</a>
             {% endif %}
         </form>
@@ -105,6 +111,9 @@
                         <ul class="meta">
                             <li>{{ group.course_code }}{% if group.course_name %} – {{ group.course_name }}{% endif %}</li>
                             <li>{{ group.member_count }} member{{ group.member_count|pluralize }}</li>
+                            {% if group.is_silent_working %}
+                                <li class="silent-badge">Silent working / Accountability</li>
+                            {% endif %}
                             {% if group.pk in member_group_ids %}
                                 <li>Joined</li>
                             {% endif %}
@@ -339,6 +348,11 @@
                         <label for="{{ group_form.description.id_for_label }}">{{ group_form.description.label }}</label>
                         {{ group_form.description }}
                         {{ group_form.description.errors }}
+                    </div>
+                    <div class="field">
+                        <label>
+                            {{ group_form.is_silent_working }} {{ group_form.is_silent_working.label }}
+                        </label>
                     </div>
                     <div class="form-actions">
                         <button class="button" type="submit">Create study group</button>

@@ -222,3 +222,58 @@ class StudyGroupTests(TestCase):
         self.assertRedirects(del_resp, reverse("study_group_list"))
         self.assertFalse(StudyGroup.objects.filter(pk=group.pk).exists())
         self.assertContains(del_resp, "Deleted study group Finals Review Updated.")
+
+    def test_silent_working_tag_creation_filtering_and_sessions(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from studygroups.models import StudySession
+
+        self.client.force_login(self.creator)
+        create_resp = self.client.post(
+            reverse("study_group_create"),
+            {
+                "name": "Pomodoro Silent Pod",
+                "course_code": "CS 3240",
+                "description": "Heads-down accountability.",
+                "is_silent_working": "on",
+            },
+            follow=True,
+        )
+        silent_group = StudyGroup.objects.get(name="Pomodoro Silent Pod")
+        self.assertTrue(silent_group.is_silent_working)
+        self.assertContains(create_resp, "Silent working / Accountability")
+
+        regular_group = StudyGroup.objects.create(
+            name="Regular Discussion",
+            course_code="CS 3240",
+            creator=self.classmate,
+            is_silent_working=False,
+        )
+
+        # Upcoming sessions: one silent_work, one general.
+        starts = timezone.now() + timedelta(days=1)
+        StudySession.objects.create(
+            title="2hr Silent Accountability Block",
+            course_code="CS 3240",
+            session_type=StudySession.SessionType.SILENT_WORK,
+            starts_at=starts,
+            host=self.creator,
+        )
+        StudySession.objects.create(
+            title="Open Q&A Discussion",
+            course_code="CS 3240",
+            session_type=StudySession.SessionType.GENERAL,
+            starts_at=starts,
+            host=self.classmate,
+        )
+
+        filtered_groups = self.client.get(reverse("study_group_list"), {"silent": "1"})
+        self.assertContains(filtered_groups, "Pomodoro Silent Pod")
+        self.assertContains(filtered_groups, "Silent working / Accountability")
+        self.assertNotContains(filtered_groups, regular_group.name)
+
+        filtered_sessions = self.client.get(
+            reverse("study_group_list"), {"silent": "1", "tab": "sessions"}
+        )
+        self.assertContains(filtered_sessions, "2hr Silent Accountability Block")
+        self.assertNotContains(filtered_sessions, "Open Q&A Discussion")
