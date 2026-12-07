@@ -1,6 +1,80 @@
 {% extends "spaces/base.html" %}
 {# Overrides allauth's unstyled layout so all login pages (cancelled, error, sign in, etc.) use the site design. #}
 {% block title %}{% block head_title %}{% endblock head_title %}{% endblock title %}
+{% block extra_head %}
+<style>
+    main.panel {
+        max-width: 560px;
+    }
+
+    main.panel h1,
+    main.panel h2 {
+        color: #232d4b;
+        margin-top: 0;
+    }
+
+    main.panel form p {
+        margin: 0 0 14px;
+    }
+
+    main.panel label {
+        display: block;
+        margin-bottom: 6px;
+        font-weight: bold;
+        font-size: 14px;
+        color: #232d4b;
+    }
+
+    main.panel input[type="text"],
+    main.panel input[type="email"],
+    main.panel input[type="password"] {
+        width: 100%;
+        padding: 10px 12px;
+        border: 1px solid #d1d5db;
+        border-radius: 7px;
+        font-size: 15px;
+    }
+
+    main.panel button[type="submit"] {
+        background: #232d4b;
+        color: white;
+        border: 0;
+        border-radius: 7px;
+        padding: 10px 18px;
+        font-size: 14px;
+        font-weight: bold;
+        cursor: pointer;
+    }
+
+    main.panel button[type="submit"]:hover {
+        background: #e57200;
+    }
+
+    main.panel hr {
+        border: 0;
+        border-top: 1px solid #e5e7eb;
+        margin: 20px 0;
+    }
+
+    main.panel ul {
+        padding-left: 18px;
+    }
+
+    main.panel ul a {
+        color: #232d4b;
+        font-weight: bold;
+    }
+
+    main.panel .errorlist {
+        list-style: none;
+        padding: 0;
+        margin: 0 0 10px;
+        color: #b91c1c;
+        font-size: 13px;
+        font-weight: bold;
+    }
+</style>
+{% endblock extra_head %}
 {% block main_class %}panel{% endblock %}
 {% block before_content %}
 <div class="auth-notice" role="note">

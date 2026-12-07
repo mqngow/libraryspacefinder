@@ -21,12 +21,19 @@ class ProfileBadgeTests(GoogleLoginTestCase):
     def test_uva_google_account_is_verified(self):
         self.sign_in_with_google(email="riley.reader@virginia.edu")
 
-        self.assertContains(self.client.get(reverse("profile")), BADGE)
+        profile = self.client.get(reverse("profile"))
+        self.assertContains(profile, BADGE)
+        self.assertContains(profile, "UVA Verification")
+        self.assertContains(profile, "Verified @virginia.edu account")
+        self.assertNotContains(profile, "Unverified email")
 
     def test_other_google_account_is_not_verified(self):
         self.sign_in_with_google(email="riley.reader@gmail.com")
 
-        self.assertNotContains(self.client.get(reverse("profile")), BADGE)
+        profile = self.client.get(reverse("profile"))
+        self.assertNotContains(profile, BADGE)
+        self.assertContains(profile, "Unverified email")
+        self.assertContains(profile, "UVA Verification")
 
     def test_password_account_is_not_verified(self):
         self.client.force_login(

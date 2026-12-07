@@ -139,6 +139,19 @@
             font-weight: bold;
         }
 
+        .unverified-badge {
+            display: inline-block;
+            margin-top: 12px;
+            margin-right: 6px;
+            padding: 6px 13px;
+            background: #f3f4f6;
+            color: #4b5563;
+            border: 1px solid #d1d5db;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: bold;
+        }
+
         .karma-inline {
             margin: 14px 0 0;
             color: #dce2ee;
@@ -298,6 +311,8 @@
                     </span>
                     {% if uva_verified %}
                         <span class="role-badge">UVA verified</span>
+                    {% else %}
+                        <span class="unverified-badge">Unverified email</span>
                     {% endif %}
                     {% if karma %}
                         <span class="role-badge">{{ karma.badge }}</span>
@@ -378,6 +393,17 @@
                         <div class="detail-label">Email Address</div>
                         <div class="detail-value">
                             {{ user.email|default:"Not provided" }}
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="detail-label">UVA Verification</div>
+                        <div class="detail-value">
+                            {% if uva_verified %}
+                                Verified @virginia.edu account
+                            {% else %}
+                                Unverified — sign in with a @virginia.edu Google account to verify your UVA email.
+                            {% endif %}
                         </div>
                     </div>
 
