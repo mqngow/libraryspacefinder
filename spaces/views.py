@@ -386,12 +386,6 @@ def space_list(request):
     if min_capacity_int:
         spaces = spaces.filter(capacity__gte=min_capacity_int)
 
-    if available_only:
-        spaces = spaces.filter(
-            is_closed=False,
-            availability_status=Space.AvailabilityStatus.AVAILABLE,
-        )
-
     if amenities:
         # Only keep spaces that offer every selected amenity.
         spaces = spaces.filter(**{field: True for field in amenities})
@@ -414,6 +408,12 @@ def space_list(request):
             time_filter = ""
     else:
         time_filter = ""
+
+    if available_only and not date_filter:
+        spaces = spaces.filter(
+            is_closed=False,
+            availability_status=Space.AvailabilityStatus.AVAILABLE,
+        )
 
     space_list_items = list(spaces)
     for space in space_list_items:

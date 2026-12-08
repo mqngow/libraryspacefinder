@@ -196,3 +196,25 @@ class LibCalAvailabilityScraperTests(TestCase):
         response = self.client.get(reverse("space_list"), {"min_capacity": "5"})
         self.assertContains(response, "318 D")
         self.assertNotContains(response, "318 C")
+
+    @mock.patch("spaces.scraper.fetch_location_slots")
+    def test_available_only_uses_searched_date_when_date_provided(self, mock_fetch):
+        Space.objects.update(availability_status=Space.AvailabilityStatus.OCCUPIED)
+        mock_fetch.return_value = [
+            {
+                "itemId": 168175,
+                "start": "2026-11-10 14:00:00",
+                "end": "2026-11-10 14:30:00",
+            },
+        ]
+
+        page = self.client.get(reverse("space_list"))
+        self.assertContains(page, "Available only")
+        self.assertNotContains(page, "Available today only")
+
+        filtered = self.client.get(
+            reverse("space_list"),
+            {"available": "1", "date": "2026-11-10"},
+        )
+        self.assertContains(filtered, "318 C")
+        self.assertNotContains(filtered, "318 D")
