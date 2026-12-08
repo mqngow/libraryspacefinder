@@ -73,3 +73,27 @@ class AmenityFilterTests(TestCase):
         space.refresh_from_db()
         self.assertTrue(space.has_whiteboard)
         self.assertFalse(space.has_outlets)
+
+    def test_seeded_spaces_have_amenities_populated(self):
+        for field in Space.AMENITY_FIELDS:
+            matching = self.listed_names({"amenity": [field]})
+            self.assertTrue(matching, f"Expected at least one seeded space with {field}")
+            self.assertTrue(
+                Space.objects.filter(**{field: False}).exists(),
+                f"Expected at least one space without {field}",
+            )
+
+        brown_155 = Space.objects.get(name="Brown 155")
+        self.assertTrue(brown_155.has_outlets)
+        self.assertTrue(brown_155.has_whiteboard)
+        self.assertTrue(brown_155.has_natural_light)
+        self.assertFalse(brown_155.is_quiet)
+
+        sensory = Space.objects.get(name="Brown 145 - Sensory Room")
+        self.assertTrue(sensory.is_quiet)
+        self.assertFalse(sensory.has_outlets)
+        self.assertFalse(sensory.has_whiteboard)
+
+        clemons_226 = Space.objects.get(name="Clemons 226")
+        self.assertTrue(clemons_226.has_outlets)
+        self.assertFalse(clemons_226.has_whiteboard)
